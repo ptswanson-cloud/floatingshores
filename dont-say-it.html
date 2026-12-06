@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
+<title>Don't Say It!</title>
+<style>
+:root{
+  --paper:#F5F3EE;--card:#FFFFFF;--line:#DDD8CE;--line-strong:#C8C2B6;
+  --ink:#1D1B18;--ink-2:#5C574F;--accent:#2F6B6B;--on-accent:#FFFFFF;
+  --buzz:#8C3A32;--on-buzz:#FFFFFF
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#161616;--card:#202020;--line:#343230;--line-strong:#4A4742;
+    --ink:#ECE9E3;--ink-2:#A8A39A;--accent:#7FC4C4;--on-accent:#102222;
+    --buzz:#F0A8A0;--on-buzz:#2A1210
+  }
+}
+*{box-sizing:border-box}
+html{color-scheme:light}
+@media (prefers-color-scheme:dark){html{color-scheme:dark}}
+body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.wrap{max-width:640px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
+.stage{max-width:720px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 16px calc(8px + env(safe-area-inset-bottom))}
+.stage.mid{padding-top:calc(7vh + env(safe-area-inset-top))}
+h1{font:600 clamp(2rem,7vw,2.6rem)/1.1 Georgia,"Times New Roman",serif;margin:0 0 6px}
+.stage h1{font-size:clamp(2.3rem,8vw,3.5rem);margin:6px 0 10px;overflow-wrap:anywhere}
+p.sub{margin:0 0 18px;color:var(--ink-2)}
+p.home{margin:0 0 16px}
+p.home a{color:var(--accent);text-decoration:none;padding:8px 0;display:inline-block}
+p.home a:hover,p.home a:focus-visible{text-decoration:underline}
+.logo{width:88px;height:88px;border-radius:12px;border:1px solid var(--line);display:block;margin:0 0 14px;background:#F5F3EE}
+.how{margin:0 0 22px;padding-left:1.2rem}
+.how li{margin:0 0 6px}
+.field{margin:0 0 18px}
+.lbl{display:block;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--ink-2);margin:0 0 8px}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.names input{width:100%;font-size:1.15rem;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.seconds{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--ink-2);font-size:.95rem}
+.seconds input{width:5.6rem;font-size:1.15rem;color:var(--ink);padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.quiet{color:var(--ink-2);margin:10px 0 0}
+.primary{appearance:none;width:100%;min-height:64px;margin-top:16px;border:0;border-radius:14px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:1.25rem}
+.primary:active{transform:translateY(1px)}
+.text{appearance:none;width:100%;min-height:48px;margin-top:4px;border:0;background:none;color:var(--ink-2);font-weight:600;font-size:1rem}
+.kicker{margin:0;color:var(--accent);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem}
+.lead{margin:0 0 8px;font-size:1.15rem}
+.scores{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.score{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.score.on{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.score span{display:block;color:var(--ink-2);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.score b{display:block;font-size:clamp(1.7rem,6vw,2.2rem);font-variant-numeric:tabular-nums;line-height:1.05;font-weight:700}
+.tally{margin:4px 0 0;font-size:1.2rem}
+.tally strong{font-variant-numeric:tabular-nums}
+.got{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:14px 0 8px}
+.got li{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:999px;padding:6px 12px;font-weight:600}
+.bar{display:flex;align-items:center;gap:12px}
+.bar .scores{margin:0;flex:1}
+.bar .score{padding:6px 10px}
+.bar .score b{font-size:1.45rem}
+.time{margin:0;font-weight:700;font-variant-numeric:tabular-nums;font-size:clamp(2.5rem,10vw,3.5rem);letter-spacing:-.03em;line-height:1;min-width:3.4ch}
+.time.low{color:var(--buzz)}
+.who{text-align:center;color:var(--ink-2);margin:8px 0 0;font-size:.95rem}
+.playing .playcard{flex:1 1 auto;min-height:0;overflow:auto;margin-top:8px}
+.playcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 16px 16px;text-align:center;display:flex;flex-direction:column;justify-content:center;justify-content:safe center}
+.word{margin:0;font:600 clamp(2.5rem,10vw,4.3rem)/1.05 Georgia,"Times New Roman",serif;letter-spacing:-.02em;overflow-wrap:anywhere}
+.forbid-label{margin:16px 0 4px;text-transform:uppercase;letter-spacing:.12em;font-size:.78rem;font-weight:700;color:var(--buzz)}
+.forbid{list-style:none;margin:0;padding:0}
+.forbid li{font-weight:700;font-size:clamp(1.25rem,4.6vw,1.7rem);line-height:1.35;color:var(--buzz);text-transform:capitalize}
+.deckline{text-align:center;color:var(--ink-2);font-size:.9rem;margin:8px 0 0}
+.actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.act{min-height:72px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:8px 4px}
+.act b{font-size:1.05rem;font-weight:700}
+.act small{font-size:.85rem;font-weight:600}
+.act.correct{background:var(--accent);color:var(--on-accent);border:0}
+.act.skip{background:var(--card);color:var(--ink);border:2px solid var(--line-strong)}
+.act.buzz{background:var(--buzz);color:var(--on-buzz);border:0}
+.act:active{transform:translateY(1px)}
+@media (max-width:420px){.names{grid-template-columns:1fr}}
+@media (max-height:560px){
+  .act{min-height:56px}
+  .word{font-size:2.2rem}
+  .forbid li{font-size:1.15rem;line-height:1.25}
+  .playcard{padding:12px 12px 8px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .time.low{animation:pulse 1s ease-in-out infinite}
+  .word{animation:pop .18s ease}
+}
+@keyframes pulse{50%{transform:scale(1.06)}}
+@keyframes pop{from{transform:scale(.96)}to{transform:none}}
+</style>
+</head>
+<body>
+<noscript><div class="wrap"><p>Don't Say It! needs JavaScript to deal the cards and run the timer.</p></div></noscript>
+<div id="app"></div>
+<script>
+(function () {
+  "use strict";
+
+  /* Party deck. w = target, f = words the clue-giver must not say, d = easy | hard.
+     Shuffled when a game starts and again each time the deck runs out.
+     Flashcard decks elsewhere stay in a fixed order; this one does not. */
+  var DECK = [
+    {w:"Dog", d:"easy", f:["puppy","bark","woof","pet","leash"]},
+    {w:"Cat", d:"easy", f:["kitten","meow","purr","whiskers","yarn"]},
+    {w:"Bird", d:"easy", f:["fly","wing","feather","nest","tweet"]},
+    {w:"Fish", d:"easy", f:["swim","water","fin","gill","scales"]},
+    {w:"Horse", d:"easy", f:["pony","neigh","saddle","mane","gallop"]},
+    {w:"Cow", d:"easy", f:["milk","moo","farm","calf","barn"]},
+    {w:"Pig", d:"easy", f:["oink","mud","snout","pink","hog"]},
+    {w:"Sheep", d:"easy", f:["wool","lamb","baa","flock","farm"]},
+    {w:"Duck", d:"easy", f:["quack","pond","bill","feather","swim"]},
+    {w:"Chicken", d:"easy", f:["egg","cluck","hen","rooster","coop"]},
+    {w:"Rabbit", d:"easy", f:["bunny","hop","carrot","ears","fluffy"]},
+    {w:"Mouse", d:"easy", f:["cheese","squeak","small","tail","hole"]},
+    {w:"Frog", d:"easy", f:["hop","pond","croak","green","ribbit"]},
+    {w:"Bee", d:"easy", f:["honey","hive","sting","yellow","buzz"]},
+    {w:"Butterfly", d:"easy", f:["wings","caterpillar","fly","colorful","cocoon"]},
+    {w:"Lion", d:"easy", f:["roar","mane","king","cat","pride"]},
+    {w:"Elephant", d:"easy", f:["trunk","tusk","huge","gray","stomp"]},
+    {w:"Giraffe", d:"easy", f:["neck","tall","spots","leaves","long"]},
+    {w:"Monkey", d:"easy", f:["banana","swing","tail","jungle","ape"]},
+    {w:"Bear", d:"easy", f:["honey","cub","woods","growl","paws"]},
+    {w:"Penguin", d:"easy", f:["ice","waddle","cold","bird","swim"]},
+    {w:"Turtle", d:"easy", f:["shell","slow","green","reptile","snap"]},
+    {w:"Snake", d:"easy", f:["slither","hiss","scales","tongue","reptile"]},
+    {w:"Whale", d:"easy", f:["ocean","huge","spout","mammal","blowhole"]},
+    {w:"Shark", d:"easy", f:["ocean","fin","teeth","jaws","fish"]},
+    {w:"Owl", d:"easy", f:["hoot","night","bird","wise","feathers"]},
+    {w:"Deer", d:"easy", f:["antlers","forest","fawn","woods","buck"]},
+    {w:"Squirrel", d:"easy", f:["acorn","tail","tree","nuts","climb"]},
+    {w:"Goat", d:"easy", f:["horns","beard","bleat","climb","chew"]},
+    {w:"Turkey", d:"easy", f:["gobble","feathers","thanksgiving","bird","farm"]},
+    {w:"Octopus", d:"hard", f:["eight","ocean","ink","arms","tentacles"]},
+    {w:"Kangaroo", d:"hard", f:["pouch","hop","australia","joey","jump"]},
+    {w:"Zebra", d:"hard", f:["stripes","horse","black","white","herd"]},
+    {w:"Camel", d:"hard", f:["hump","desert","sand","water","ride"]},
+    {w:"Dolphin", d:"hard", f:["ocean","smart","jump","mammal","flipper"]},
+    {w:"Flamingo", d:"hard", f:["pink","bird","legs","zoo","beak"]},
+    {w:"Peacock", d:"hard", f:["feathers","fan","bird","pretty","tail"]},
+    {w:"Hedgehog", d:"hard", f:["spines","small","prickly","curl","garden"]},
+    {w:"Raccoon", d:"hard", f:["mask","trash","night","rings","tail"]},
+    {w:"Beaver", d:"hard", f:["dam","wood","river","teeth","tail"]},
+    {w:"Crocodile", d:"hard", f:["swamp","teeth","snap","river","alligator"]},
+    {w:"Jellyfish", d:"hard", f:["sting","ocean","float","blob","tentacles"]},
+    {w:"Seahorse", d:"hard", f:["ocean","tiny","horse","curl","fish"]},
+    {w:"Parrot", d:"hard", f:["talk","bird","colorful","pirate","beak"]},
+    {w:"Hamster", d:"hard", f:["wheel","pet","cage","small","cheeks"]},
+    {w:"Cheetah", d:"hard", f:["fast","spots","cat","run","sprint"]},
+    {w:"Rhino", d:"hard", f:["horn","gray","thick","huge","africa"]},
+    {w:"Hippo", d:"hard", f:["river","huge","mouth","water","yawn"]},
+    {w:"Panda", d:"hard", f:["bamboo","bear","china","black","white"]},
+    {w:"Koala", d:"hard", f:["tree","australia","leaves","sleepy","eucalyptus"]},
+    {w:"Apple", d:"easy", f:["red","fruit","pie","core","tree"]},
+    {w:"Banana", d:"easy", f:["yellow","peel","fruit","monkey","curved"]},
+    {w:"Pizza", d:"easy", f:["cheese","slice","pepperoni","crust","sauce"]},
+    {w:"Bread", d:"easy", f:["loaf","slice","bake","toast","butter"]},
+    {w:"Milk", d:"easy", f:["white","drink","glass","dairy","cow"]},
+    {w:"Cheese", d:"easy", f:["yellow","mouse","cheddar","dairy","melt"]},
+    {w:"Egg", d:"easy", f:["shell","yolk","breakfast","oval","chicken"]},
+    {w:"Cookie", d:"easy", f:["bake","chocolate","sweet","chip","dessert"]},
+    {w:"Ice cream", d:"easy", f:["cold","cone","scoop","sweet","melt"]},
+    {w:"Carrot", d:"easy", f:["orange","rabbit","crunch","vegetable","stick"]},
+    {w:"Corn", d:"easy", f:["yellow","cob","kernel","vegetable","husk"]},
+    {w:"Grapes", d:"easy", f:["purple","vine","bunch","fruit","green"]},
+    {w:"Orange", d:"easy", f:["fruit","juice","peel","citrus","round"]},
+    {w:"Sandwich", d:"easy", f:["bread","lunch","filling","layers","cut"]},
+    {w:"Soup", d:"easy", f:["bowl","spoon","hot","liquid","broth"]},
+    {w:"Cake", d:"easy", f:["birthday","frosting","sweet","candles","layers"]},
+    {w:"Pancake", d:"easy", f:["breakfast","syrup","flat","flip","stack"]},
+    {w:"Popcorn", d:"easy", f:["movie","kernel","butter","snack","corn"]},
+    {w:"Watermelon", d:"easy", f:["green","seeds","red","summer","rind"]},
+    {w:"Hot dog", d:"easy", f:["bun","mustard","sausage","ketchup","dog"]},
+    {w:"Juice", d:"easy", f:["drink","fruit","glass","sweet","box"]},
+    {w:"Cereal", d:"easy", f:["breakfast","milk","bowl","flakes","spoon"]},
+    {w:"Spaghetti", d:"hard", f:["noodles","pasta","sauce","fork","italian"]},
+    {w:"Taco", d:"hard", f:["shell","salsa","meat","crunchy","tortilla"]},
+    {w:"Pretzel", d:"hard", f:["salt","twist","snack","baked","dough"]},
+    {w:"Muffin", d:"hard", f:["bake","cup","blueberry","breakfast","top"]},
+    {w:"Yogurt", d:"hard", f:["creamy","spoon","dairy","fruit","cup"]},
+    {w:"Broccoli", d:"hard", f:["green","vegetable","trees","stalk","healthy"]},
+    {w:"Strawberry", d:"hard", f:["red","berry","seeds","fruit","jam"]},
+    {w:"Pineapple", d:"hard", f:["yellow","spiky","tropical","rings","fruit"]},
+    {w:"Hamburger", d:"hard", f:["bun","patty","ketchup","cheese","burger"]},
+    {w:"Donut", d:"hard", f:["doughnut","hole","sweet","glaze","round"]},
+    {w:"Waffle", d:"hard", f:["syrup","squares","breakfast","iron","crisp"]},
+    {w:"Lemonade", d:"hard", f:["sour","yellow","drink","summer","lemon"]},
+    {w:"Peanut butter", d:"hard", f:["peanut","jelly","jar","sticky","sandwich"]},
+    {w:"Salad", d:"hard", f:["lettuce","bowl","green","dressing","leaves"]},
+    {w:"Cupcake", d:"hard", f:["frosting","small","liner","birthday","cake"]},
+    {w:"Smoothie", d:"hard", f:["blend","fruit","straw","thick","drink"]},
+    {w:"French fries", d:"hard", f:["potato","salty","ketchup","crispy","fries"]},
+    {w:"Mac and cheese", d:"hard", f:["cheese","pasta","elbow","noodles","yellow"]},
+    {w:"School", d:"easy", f:["teacher","class","learn","desk","students"]},
+    {w:"Home", d:"easy", f:["house","family","live","roof","rooms"]},
+    {w:"Park", d:"easy", f:["swing","grass","bench","outside","picnic"]},
+    {w:"Beach", d:"easy", f:["sand","ocean","waves","towel","shore"]},
+    {w:"Farm", d:"easy", f:["barn","animals","tractor","field","crops"]},
+    {w:"Store", d:"easy", f:["buy","shop","cart","money","aisle"]},
+    {w:"Zoo", d:"easy", f:["animals","cages","visit","tickets","lions"]},
+    {w:"Library", d:"easy", f:["books","quiet","shelves","borrow","hush"]},
+    {w:"Kitchen", d:"easy", f:["cook","stove","fridge","sink","oven"]},
+    {w:"Bedroom", d:"easy", f:["sleep","bed","pillow","night","closet"]},
+    {w:"Museum", d:"hard", f:["art","old","visit","quiet","exhibit"]},
+    {w:"Airport", d:"hard", f:["plane","luggage","runway","fly","tickets"]},
+    {w:"Hospital", d:"hard", f:["doctor","nurse","sick","patient","medicine"]},
+    {w:"Island", d:"hard", f:["water","ocean","land","beach","surrounded"]},
+    {w:"Mountain", d:"hard", f:["climb","tall","peak","hike","snow"]},
+    {w:"Castle", d:"hard", f:["king","stone","tower","moat","knight"]},
+    {w:"Playground", d:"hard", f:["slide","swing","recess","sandbox","kids"]},
+    {w:"Restaurant", d:"hard", f:["menu","waiter","table","order","eat"]},
+    {w:"Campsite", d:"hard", f:["tent","fire","woods","marshmallow","camping"]},
+    {w:"Desert", d:"hard", f:["sand","dry","cactus","hot","dunes"]},
+    {w:"Forest", d:"hard", f:["trees","woods","hike","shade","animals"]},
+    {w:"Aquarium", d:"hard", f:["fish","tanks","water","sharks","visit"]},
+    {w:"Bakery", d:"hard", f:["bread","oven","cake","smell","pastry"]},
+    {w:"Post office", d:"hard", f:["mail","stamp","letter","package","send"]},
+    {w:"Circus", d:"hard", f:["clown","tent","acrobat","ring","show"]},
+    {w:"Ball", d:"easy", f:["round","throw","bounce","catch","kick"]},
+    {w:"Book", d:"easy", f:["pages","story","read","cover","chapter"]},
+    {w:"Chair", d:"easy", f:["sit","legs","seat","wood","furniture"]},
+    {w:"Bed", d:"easy", f:["sleep","pillow","blanket","mattress","night"]},
+    {w:"Shoe", d:"easy", f:["foot","lace","pair","sneaker","wear"]},
+    {w:"Hat", d:"easy", f:["head","brim","cap","wear","sun"]},
+    {w:"Cup", d:"easy", f:["drink","handle","mug","water","tea"]},
+    {w:"Spoon", d:"easy", f:["soup","eat","scoop","bowl","stir"]},
+    {w:"Car", d:"easy", f:["drive","wheels","road","engine","seat"]},
+    {w:"Bicycle", d:"easy", f:["pedals","helmet","wheels","ride","bike"]},
+    {w:"Door", d:"easy", f:["open","knob","close","room","enter"]},
+    {w:"Clock", d:"easy", f:["time","hands","tick","numbers","hour"]},
+    {w:"Phone", d:"easy", f:["call","ring","talk","text","pocket"]},
+    {w:"Pencil", d:"easy", f:["write","eraser","sharp","draw","wood"]},
+    {w:"Backpack", d:"easy", f:["school","straps","zipper","books","carry"]},
+    {w:"Umbrella", d:"easy", f:["rain","wet","open","handle","cover"]},
+    {w:"Pillow", d:"easy", f:["soft","bed","sleep","head","fluffy"]},
+    {w:"Lamp", d:"easy", f:["light","bulb","shade","night","switch"]},
+    {w:"Key", d:"easy", f:["lock","door","metal","open","unlock"]},
+    {w:"Toothbrush", d:"easy", f:["teeth","brush","paste","bathroom","morning"]},
+    {w:"Crayon", d:"easy", f:["color","draw","wax","box","school"]},
+    {w:"Bus", d:"easy", f:["school","ride","driver","yellow","wheels"]},
+    {w:"Map", d:"easy", f:["roads","directions","paper","places","world"]},
+    {w:"Globe", d:"easy", f:["earth","world","round","spin","countries"]},
+    {w:"Lunchbox", d:"easy", f:["school","lunch","food","carry","box"]},
+    {w:"Airplane", d:"easy", f:["fly","wings","sky","pilot","jet"]},
+    {w:"Train", d:"easy", f:["tracks","engine","station","railroad","whistle"]},
+    {w:"Boat", d:"easy", f:["water","sail","float","lake","ship"]},
+    {w:"Moon", d:"easy", f:["night","sky","crater","round","space"]},
+    {w:"Star", d:"easy", f:["sky","night","shine","twinkle","space"]},
+    {w:"Sun", d:"easy", f:["bright","sky","hot","day","yellow"]},
+    {w:"Rain", d:"easy", f:["wet","cloud","drops","storm","puddle"]},
+    {w:"Snow", d:"easy", f:["cold","white","winter","flake","shovel"]},
+    {w:"Telescope", d:"hard", f:["stars","moon","far","space","lens"]},
+    {w:"Compass", d:"hard", f:["north","direction","needle","hike","south"]},
+    {w:"Calendar", d:"hard", f:["date","month","year","days","schedule"]},
+    {w:"Suitcase", d:"hard", f:["travel","pack","clothes","trip","luggage"]},
+    {w:"Flashlight", d:"hard", f:["dark","batteries","beam","night","torch"]},
+    {w:"Scissors", d:"hard", f:["cut","paper","sharp","blades","craft"]},
+    {w:"Ladder", d:"hard", f:["climb","rungs","high","steps","tall"]},
+    {w:"Mirror", d:"hard", f:["glass","face","look","bathroom","reflection"]},
+    {w:"Refrigerator", d:"hard", f:["cold","kitchen","ice","fridge","leftovers"]},
+    {w:"Kite", d:"hard", f:["wind","string","sky","fly","tail"]},
+    {w:"Yo-yo", d:"hard", f:["string","toy","spin","up","down"]},
+    {w:"Ruler", d:"hard", f:["measure","inches","straight","line","length"]},
+    {w:"Glue", d:"hard", f:["sticky","stick","craft","bottle","school"]},
+    {w:"Envelope", d:"hard", f:["letter","mail","stamp","paper","send"]},
+    {w:"Drum", d:"hard", f:["beat","music","sticks","bang","rhythm"]},
+    {w:"Piano", d:"hard", f:["keys","music","bench","pedals","notes"]},
+    {w:"Camera", d:"hard", f:["picture","photo","lens","snap","memory"]},
+    {w:"Candle", d:"hard", f:["flame","wax","light","wick","birthday"]},
+    {w:"Blanket", d:"hard", f:["warm","cover","soft","fleece","bed"]},
+    {w:"Sunglasses", d:"hard", f:["sun","eyes","shade","bright","lenses"]},
+    {w:"Swim", d:"easy", f:["water","pool","splash","float","strokes"]},
+    {w:"Run", d:"easy", f:["fast","race","legs","jog","feet"]},
+    {w:"Jump", d:"easy", f:["hop","leap","up","high","rope"]},
+    {w:"Sing", d:"easy", f:["song","voice","music","tune","choir"]},
+    {w:"Read", d:"easy", f:["book","words","story","pages","quiet"]},
+    {w:"Draw", d:"easy", f:["pencil","picture","art","sketch","paper"]},
+    {w:"Sleep", d:"easy", f:["bed","dream","night","tired","rest"]},
+    {w:"Dance", d:"easy", f:["music","move","twirl","party","steps"]},
+    {w:"Cook", d:"easy", f:["kitchen","food","stove","recipe","chef"]},
+    {w:"Clap", d:"easy", f:["hands","applause","loud","cheer","together"]},
+    {w:"Juggle", d:"hard", f:["toss","balls","three","circus","catch"]},
+    {w:"Ski", d:"hard", f:["snow","poles","downhill","winter","slope"]},
+    {w:"Whisper", d:"hard", f:["quiet","soft","secret","voice","talk"]},
+    {w:"Garden", d:"hard", f:["plants","soil","flowers","dig","grow"]},
+    {w:"Whistle", d:"hard", f:["lips","tune","blow","high","sound"]},
+    {w:"Paint", d:"hard", f:["brush","canvas","color","wet","mural"]},
+    {w:"Build", d:"hard", f:["blocks","tower","bricks","stack","fort"]},
+    {w:"March", d:"hard", f:["parade","step","feet","together","rhythm"]},
+    {w:"Stretch", d:"hard", f:["reach","bend","toes","arms","warmup"]},
+    {w:"Skate", d:"hard", f:["ice","rink","blades","glide","winter"]},
+    {w:"Fishing", d:"hard", f:["rod","hook","lake","bait","fish"]},
+    {w:"Bake", d:"hard", f:["oven","flour","cookies","cake","kitchen"]}
+  ];
+
+  var SETTINGS_KEY = "dont-say-it";
+  var PRESETS = [30, 45, 60, 90, 120];
+  var audioCtx = null;
+  var prevScreen = "";
+
+  var state = {
+    screen: "setup",
+    teams: ["Blue Team", "Gold Team"],
+    scores: [0, 0],
+    turn: 0,
+    round: 1,
+    played: 0,
+    seconds: 60,
+    buzzPenalty: 1,
+    difficulty: "all",
+    deck: [],
+    cursor: 0,
+    pass: 1,
+    endsAt: 0,
+    timerId: 0,
+    turnLog: [],
+    lastReason: "",
+    arm: true
+  };
+
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch];
+    });
+  }
+
+  function clampSeconds(value) {
+    var n = parseInt(value, 10);
+    if (isNaN(n)) n = state.seconds || 60;
+    if (n < 5) n = 5;
+    if (n > 300) n = 300;
+    return n;
+  }
+
+  function cleanName(value, fallback) {
+    var name = String(value || "").replace(/\s+/g, " ").trim();
+    if (!name) return fallback;
+    return name.slice(0, 24);
+  }
+
+  function shuffle(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+
+  function filteredDeck() {
+    return DECK.filter(function (card) {
+      if (state.difficulty === "easy") return card.d === "easy";
+      if (state.difficulty === "hard") return card.d === "hard";
+      return true;
+    });
+  }
+
+  function countLine() {
+    var n = filteredDeck().length;
+    if (state.difficulty === "easy") return n + " easier cards, shuffled";
+    if (state.difficulty === "hard") return n + " harder cards, shuffled";
+    return n + " cards, shuffled";
+  }
+
+  function formatTime(total) {
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function formatPoints(n) {
+    if (n > 0) return "+" + n;
+    if (n === 0) return "+0";
+    return String(n);
+  }
+
+  function loadSettings() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+      if (!saved || typeof saved !== "object") return;
+      if (typeof saved.a === "string") state.teams[0] = saved.a.slice(0, 24);
+      if (typeof saved.b === "string") state.teams[1] = saved.b.slice(0, 24);
+      if (saved.seconds != null) state.seconds = clampSeconds(saved.seconds);
+      if (saved.buzz === 0 || saved.buzz === 1) state.buzzPenalty = saved.buzz;
+      if (saved.difficulty === "easy" || saved.difficulty === "hard" || saved.difficulty === "all") {
+        state.difficulty = saved.difficulty;
+      }
+    } catch (err) {}
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        a: state.teams[0],
+        b: state.teams[1],
+        seconds: state.seconds,
+        buzz: state.buzzPenalty,
+        difficulty: state.difficulty
+      }));
+    } catch (err) {}
+  }
+
+  function ensureAudio() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playBuzz() {
+    try {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      function beep(freq, t, dur) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.12, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+      beep(220, now, 0.16);
+      beep(165, now + 0.18, 0.16);
+      beep(130, now + 0.36, 0.28);
+    } catch (err) {}
+  }
+
+  function haptic(pattern) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (err) {}
+  }
+
+  function stopTimer() {
+    if (state.timerId) window.clearTimeout(state.timerId);
+    state.timerId = 0;
+  }
+
+  function tick() {
+    if (state.screen !== "play") return;
+    var left = state.endsAt - Date.now();
+    var secs = Math.max(0, Math.ceil(left / 1000));
+    var el = document.getElementById("time");
+    if (el) {
+      el.textContent = formatTime(secs);
+      el.parentNode.classList.toggle("low", secs <= 10 && secs > 0);
+    }
+    if (left <= 0) {
+      endTurn("time");
+      return;
+    }
+    state.timerId = window.setTimeout(tick, 100);
+  }
+
+  function startTimer() {
+    stopTimer();
+    tick();
+  }
+
+  function advance() {
+    state.cursor += 1;
+    if (state.cursor < state.deck.length) return;
+    var lastWord = state.deck.length ? state.deck[state.deck.length - 1].w : "";
+    state.deck = shuffle(filteredDeck());
+    if (state.deck.length > 1 && state.deck[0].w === lastWord) {
+      var tmp = state.deck[0];
+      state.deck[0] = state.deck[1];
+      state.deck[1] = tmp;
+    }
+    state.cursor = 0;
+    state.pass += 1;
+  }
+
+  function endTurn(reason) {
+    if (state.screen !== "play") return;
+    stopTimer();
+    state.screen = "summary";
+    state.lastReason = reason;
+    state.played += 1;
+    if (reason === "time") {
+      playBuzz();
+      haptic([80, 40, 80, 40, 140]);
+    }
+    render();
+  }
+
+  function scoreCard(result) {
+    if (state.screen !== "play" || !state.arm) return;
+    if (state.endsAt && Date.now() >= state.endsAt) {
+      endTurn("time");
+      return;
+    }
+    var card = state.deck[state.cursor];
+    if (!card) return;
+    state.arm = false;
+    if (result === "correct") state.scores[state.turn] += 1;
+    if (result === "buzz") state.scores[state.turn] -= state.buzzPenalty;
+    state.turnLog.push({w: card.w, result: result});
+    advance();
+    if (result === "correct") haptic(12);
+    if (result === "buzz") haptic(40);
+    render();
+    window.setTimeout(function () { state.arm = true; }, 240);
+  }
+
+  function readNames() {
+    var a = document.getElementById("teamA");
+    if (!a) return;
+    state.teams[0] = a.value;
+    state.teams[1] = document.getElementById("teamB").value;
+  }
+
+  function startGame() {
+    readNames();
+    var field = document.getElementById("seconds");
+    state.seconds = clampSeconds(field ? field.value : state.seconds);
+    state.teams[0] = cleanName(state.teams[0], "Team 1");
+    state.teams[1] = cleanName(state.teams[1], "Team 2");
+    if (state.teams[0].toLowerCase() === state.teams[1].toLowerCase()) {
+      state.teams[1] = cleanName(state.teams[1] + " 2", "Team 2");
+    }
+    var cards = filteredDeck();
+    if (!cards.length) return;
+    saveSettings();
+    state.scores = [0, 0];
+    state.turn = 0;
+    state.round = 1;
+    state.played = 0;
+    state.pass = 1;
+    state.cursor = 0;
+    state.deck = shuffle(cards);
+    state.turnLog = [];
+    state.lastReason = "";
+    state.screen = "handoff";
+    render();
+  }
+
+  function startTurn() {
+    ensureAudio();
+    stopTimer();
+    state.turnLog = [];
+    state.screen = "play";
+    state.endsAt = Date.now() + state.seconds * 1000;
+    state.arm = true;
+    render();
+    startTimer();
+  }
+
+  function nextTeam() {
+    state.turn = state.turn === 0 ? 1 : 0;
+    state.round += 1;
+    state.turnLog = [];
+    state.screen = "handoff";
+    render();
+  }
+
+  function playAgain() {
+    state.scores = [0, 0];
+    state.turn = 0;
+    state.round = 1;
+    state.played = 0;
+    state.pass = 1;
+    state.cursor = 0;
+    state.deck = shuffle(filteredDeck());
+    state.turnLog = [];
+    state.screen = "handoff";
+    render();
+  }
+
+  function scoreboardHTML(active) {
+    var tie = active === "tie";
+    var html = '<div class="scores" role="group" aria-label="Scores">';
+    for (var i = 0; i < 2; i++) {
+      var on = tie || i === active;
+      html += '<div class="score' + (on ? " on" : "") + '"><span>' + esc(state.teams[i]) + "</span><b>" + state.scores[i] + "</b></div>";
+    }
+    html += "</div>";
+    return html;
+  }
+
+  function setupHTML() {
+    var chips = "";
+    for (var i = 0; i < PRESETS.length; i++) {
+      var n = PRESETS[i];
+      chips += '<button type="button" class="chip" data-seconds="' + n + '" aria-pressed="' + (state.seconds === n ? "true" : "false") + '">' + n + "</button>";
+    }
+    function choice(attr, value, label, on) {
+      return '<button type="button" class="chip" data-' + attr + '="' + value + '" aria-pressed="' + (on ? "true" : "false") + '">' + label + "</button>";
+    }
+    return '<div class="wrap">' +
+      '<p class="home"><a href="/">← Floating Shores</a></p>' +
+      '<img class="logo" src="/logos/dont-say-it.webp" width="88" height="88" alt="">' +
+      "<h1>Don't Say It!</h1>" +
+      '<p class="sub">A party word game for the whole family.</p>' +
+      '<ol class="how">' +
+        "<li>One person gives clues. Their team guesses out loud.</li>" +
+        "<li>The clue-giver must not say the big word, or any word under it. Use words, not acting it out.</li>" +
+        "<li>Correct is one point. Skip passes the card. Buzz means a forbidden word slipped out.</li>" +
+      "</ol>" +
+      '<div class="field"><span class="lbl">Teams</span><div class="names">' +
+        '<input id="teamA" type="text" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="First team name" value="' + esc(state.teams[0]) + '">' +
+        '<input id="teamB" type="text" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Second team name" value="' + esc(state.teams[1]) + '">' +
+      "</div></div>" +
+      '<div class="field"><span class="lbl">Round timer</span><div class="chips" role="group" aria-label="Timer presets">' + chips + "</div>" +
+        '<label class="seconds">Or type seconds <input id="seconds" type="number" min="5" max="300" inputmode="numeric" value="' + state.seconds + '"></label>' +
+      "</div>" +
+      '<div class="field"><span class="lbl">If a forbidden word is said</span><div class="chips" role="group" aria-label="Buzz scoring">' +
+        choice("buzz", "1", "\u22121 point", state.buzzPenalty === 1) +
+        choice("buzz", "0", "0 points", state.buzzPenalty === 0) +
+      "</div></div>" +
+      '<div class="field"><span class="lbl">Words</span><div class="chips" role="group" aria-label="Difficulty">' +
+        choice("diff", "all", "All", state.difficulty === "all") +
+        choice("diff", "easy", "Easier", state.difficulty === "easy") +
+        choice("diff", "hard", "Harder", state.difficulty === "hard") +
+      '</div><p class="quiet" id="count">' + esc(countLine()) + "</p></div>" +
+      '<button type="button" class="primary" id="start">Start the game</button>' +
+    "</div>";
+  }
+
+  function handoffHTML() {
+    return '<div class="stage mid">' +
+      '<p class="kicker">Round ' + state.round + "</p>" +
+      "<h1>" + esc(state.teams[state.turn]) + ", you\u2019re up</h1>" +
+      '<p class="lead">Pass the screen to the clue-giver. Guessers, look away until the clock starts.</p>' +
+      scoreboardHTML(state.turn) +
+      '<button type="button" class="primary" id="go">Start the clock</button>' +
+      '<button type="button" class="text" id="quit">' + (state.played ? "End game" : "Back") + "</button>" +
+    "</div>";
+  }
+
+  function playHTML() {
+    var card = state.deck[state.cursor];
+    if (!card) return handoffHTML();
+    var forbid = "";
+    for (var i = 0; i < card.f.length; i++) forbid += "<li>" + esc(card.f[i]) + "</li>";
+    var penalty = state.buzzPenalty ? "\u22121" : "0";
+    var mix = state.pass > 1 ? " · shuffle " + state.pass : "";
+    return '<div class="stage playing">' +
+      '<div class="bar">' +
+        '<p class="time"><span class="sr">Time left </span><span id="time">' + formatTime(state.seconds) + "</span></p>" +
+        scoreboardHTML(state.turn) +
+      "</div>" +
+      '<p class="who">' + esc(state.teams[state.turn]) + " guesses</p>" +
+      '<div class="playcard">' +
+        '<h1 class="word">' + esc(card.w) + "</h1>" +
+        '<p class="forbid-label">Don\u2019t say</p>' +
+        '<ul class="forbid">' + forbid + "</ul>" +
+      "</div>" +
+      '<p class="deckline">Card ' + (state.cursor + 1) + " of " + state.deck.length + mix + "</p>" +
+      '<div class="actions">' +
+        '<button type="button" class="act correct" id="correct"><b>Correct</b><small>+1</small></button>' +
+        '<button type="button" class="act skip" id="skip"><b>Skip</b><small>Pass</small></button>' +
+        '<button type="button" class="act buzz" id="buzz"><b>Buzz</b><small>' + penalty + "</small></button>" +
+      "</div>" +
+      '<button type="button" class="text" id="end">End turn</button>' +
+    "</div>";
+  }
+
+  function summaryHTML() {
+    var correct = [];
+    var skips = 0;
+    var buzzes = 0;
+    var pts = 0;
+    for (var i = 0; i < state.turnLog.length; i++) {
+      var row = state.turnLog[i];
+      if (row.result === "correct") { correct.push(row.w); pts += 1; }
+      else if (row.result === "skip") skips += 1;
+      else if (row.result === "buzz") { buzzes += 1; pts -= state.buzzPenalty; }
+    }
+    var title = state.lastReason === "time" ? "Time\u2019s up!" : "Turn over";
+    var next = state.teams[state.turn === 0 ? 1 : 0];
+    var words = correct.length
+      ? '<ul class="got">' + correct.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul>"
+      : '<p class="quiet">No correct words this round.</p>';
+    return '<div class="stage">' +
+      '<p class="kicker">Round ' + state.round + " · " + esc(state.teams[state.turn]) + "</p>" +
+      "<h1>" + title + "</h1>" +
+      scoreboardHTML(state.turn) +
+      '<p class="tally">This round <strong>' + formatPoints(pts) + "</strong></p>" +
+      '<p class="quiet">' + correct.length + " correct · " + skips + " skipped · " + buzzes + (buzzes === 1 ? " buzz" : " buzzes") + "</p>" +
+      words +
+      '<button type="button" class="primary" id="next">Next: ' + esc(next) + "</button>" +
+      '<button type="button" class="text" id="finish">End game</button>' +
+    "</div>";
+  }
+
+  function finalHTML() {
+    var tie = state.scores[0] === state.scores[1];
+    var lead = tie ? "tie" : (state.scores[0] > state.scores[1] ? 0 : 1);
+    var title = tie ? "It\u2019s a tie!" : state.teams[lead];
+    var rounds = state.played === 1 ? "1 round played" : state.played + " rounds played";
+    return '<div class="stage mid">' +
+      '<p class="kicker">' + (tie ? "Game over" : "Winner") + "</p>" +
+      "<h1>" + esc(title) + "</h1>" +
+      scoreboardHTML(lead) +
+      '<p class="quiet">' + rounds + "</p>" +
+      '<button type="button" class="primary" id="again">Play again</button>' +
+      '<button type="button" class="text" id="setup">Change teams and timer</button>' +
+      '<p class="home"><a href="/">\u2190 Floating Shores</a></p>' +
+    "</div>";
+  }
+
+  function render() {
+    var root = document.getElementById("app");
+    var html = "";
+    if (state.screen === "setup") html = setupHTML();
+    else if (state.screen === "handoff") html = handoffHTML();
+    else if (state.screen === "play") html = playHTML();
+    else if (state.screen === "summary") html = summaryHTML();
+    else html = finalHTML();
+    root.innerHTML = html;
+    if (prevScreen !== state.screen) window.scrollTo(0, 0);
+    prevScreen = state.screen;
+    bind();
+  }
+
+  function bindPressed(selector, attr, apply) {
+    var nodes = document.querySelectorAll(selector);
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].addEventListener("click", function (event) {
+        readNames();
+        apply(event.currentTarget.getAttribute(attr));
+        saveSettings();
+        render();
+      });
+    }
+  }
+
+  function bind() {
+    if (state.screen === "setup") {
+      bindPressed("[data-seconds]", "data-seconds", function (v) { state.seconds = clampSeconds(v); });
+      bindPressed("[data-buzz]", "data-buzz", function (v) { state.buzzPenalty = v === "0" ? 0 : 1; });
+      bindPressed("[data-diff]", "data-diff", function (v) {
+        state.difficulty = (v === "easy" || v === "hard") ? v : "all";
+      });
+      var sec = document.getElementById("seconds");
+      sec.addEventListener("input", function () {
+        var n = parseInt(sec.value, 10);
+        if (isNaN(n)) return;
+        state.seconds = clampSeconds(n);
+        var presets = document.querySelectorAll("[data-seconds]");
+        for (var i = 0; i < presets.length; i++) {
+          presets[i].setAttribute("aria-pressed", String(parseInt(presets[i].getAttribute("data-seconds"), 10) === state.seconds));
+        }
+      });
+      var fields = document.querySelectorAll("#teamA, #teamB, #seconds");
+      for (var f = 0; f < fields.length; f++) {
+        fields[f].addEventListener("keydown", function (event) {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            startGame();
+          }
+        });
+      }
+      document.getElementById("start").addEventListener("click", startGame);
+      return;
+    }
+    if (state.screen === "handoff") {
+      document.getElementById("go").addEventListener("click", startTurn);
+      document.getElementById("quit").addEventListener("click", function () {
+        state.screen = state.played ? "final" : "setup";
+        render();
+      });
+      return;
+    }
+    if (state.screen === "play") {
+      document.getElementById("correct").addEventListener("click", function () { scoreCard("correct"); });
+      document.getElementById("skip").addEventListener("click", function () { scoreCard("skip"); });
+      document.getElementById("buzz").addEventListener("click", function () { scoreCard("buzz"); });
+      document.getElementById("end").addEventListener("click", function () { endTurn("end"); });
+      return;
+    }
+    if (state.screen === "summary") {
+      document.getElementById("next").addEventListener("click", nextTeam);
+      document.getElementById("finish").addEventListener("click", function () {
+        state.screen = "final";
+        render();
+      });
+      return;
+    }
+    document.getElementById("again").addEventListener("click", playAgain);
+    document.getElementById("setup").addEventListener("click", function () {
+      state.screen = "setup";
+      render();
+    });
+  }
+
+  loadSettings();
+  render();
+})();
+</script>
+</body>
+</html>

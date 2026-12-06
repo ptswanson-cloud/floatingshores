@@ -11,7 +11,9 @@
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .wrap{max-width:640px;margin:0 auto;padding:40px 16px 60px}
 h1{font:600 2rem/1.1 Georgia,"Times New Roman",serif;margin:0 0 6px}
+h2{font:600 1.25rem/1.2 Georgia,"Times New Roman",serif;margin:36px 0 8px}
 p.sub{margin:0 0 28px;color:var(--ink-2)}
+p.note{margin:0 0 14px;color:var(--ink-2)}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 a{display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);
   border-left:4px solid var(--accent);border-radius:10px;padding:12px 16px 12px 12px}
@@ -35,6 +37,15 @@ a span{color:var(--ink-2);font-size:.95rem}
     <li><a href="/flashcard-games"><img src="/logos/flashcard-games.webp" alt="" width="72" height="72"><span class="txt"><b>Flashcard Games</b><span>Picture cards for flowers, founders, countries, and more</span></span></a></li>
     <li><a href="https://kids-picker.ptswanson.workers.dev" target="_blank" rel="noopener noreferrer"><img src="/logos/kids-picker.webp" alt="" width="72" height="72"><span class="txt"><b>Kids Picker</b><span>Assign the kids' purchases for bookkeeping</span></span></a></li>
   </ul>
+
+  <section aria-labelledby="group-games">
+    <h2 id="group-games">Group Games</h2>
+    <p class="note">Play together on one screen.</p>
+    <!-- To add a group game, append an <li> to this list. Copy the card markup above: logo, bold name, one-line description. -->
+    <ul>
+      <li><a href="/dont-say-it"><img src="/logos/dont-say-it.webp" alt="" width="72" height="72"><span class="txt"><b>Don't Say It!</b><span>Give clues, but don't say the forbidden words</span></span></a></li>
+    </ul>
+  </section>
 </div>
 </body>
 </html>
