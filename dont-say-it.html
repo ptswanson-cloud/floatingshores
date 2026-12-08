@@ -76,7 +76,8 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
 .forbid-label{margin:16px 0 4px;text-transform:uppercase;letter-spacing:.12em;font-size:.78rem;font-weight:700;color:var(--buzz)}
 .forbid{list-style:none;margin:0;padding:0}
 .forbid li{font-weight:700;font-size:clamp(1.25rem,4.6vw,1.7rem);line-height:1.35;color:var(--buzz);text-transform:capitalize}
-.deckline{text-align:center;color:var(--ink-2);font-size:.9rem;margin:8px 0 0}
+.deckline{text-align:center;color:var(--ink);font-size:1rem;font-weight:600;margin:8px 0 0;font-variant-numeric:tabular-nums}
+.restart{appearance:none;display:block;width:100%;border:0;background:none;color:var(--ink-2);font-size:.85rem;font-weight:600;padding:6px 4px 2px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
 .act{min-height:72px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:8px 4px}
 .act b{font-size:1.05rem;font-weight:700}
@@ -107,200 +108,1016 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
 (function () {
   "use strict";
 
-  /* Party deck. w = target, f = words the clue-giver must not say, d = easy | hard.
-     Shuffled when a game starts and again each time the deck runs out.
-     Flashcard decks elsewhere stay in a fixed order; this one does not. */
+  /* Fixed deck. w = target, f = words the clue-giver must not say, d = easy | hard.
+     The array order is the play order. Easy and hard cards are interleaved.
+     Nothing here is shuffled. A card whose timer runs out is moved later,
+     and that new order is saved in this browser with the place you left off. */
   var DECK = [
-    {w:"Dog", d:"easy", f:["puppy","bark","woof","pet","leash"]},
-    {w:"Cat", d:"easy", f:["kitten","meow","purr","whiskers","yarn"]},
-    {w:"Bird", d:"easy", f:["fly","wing","feather","nest","tweet"]},
-    {w:"Fish", d:"easy", f:["swim","water","fin","gill","scales"]},
-    {w:"Horse", d:"easy", f:["pony","neigh","saddle","mane","gallop"]},
-    {w:"Cow", d:"easy", f:["milk","moo","farm","calf","barn"]},
-    {w:"Pig", d:"easy", f:["oink","mud","snout","pink","hog"]},
-    {w:"Sheep", d:"easy", f:["wool","lamb","baa","flock","farm"]},
-    {w:"Duck", d:"easy", f:["quack","pond","bill","feather","swim"]},
-    {w:"Chicken", d:"easy", f:["egg","cluck","hen","rooster","coop"]},
-    {w:"Rabbit", d:"easy", f:["bunny","hop","carrot","ears","fluffy"]},
-    {w:"Mouse", d:"easy", f:["cheese","squeak","small","tail","hole"]},
-    {w:"Frog", d:"easy", f:["hop","pond","croak","green","ribbit"]},
-    {w:"Bee", d:"easy", f:["honey","hive","sting","yellow","buzz"]},
-    {w:"Butterfly", d:"easy", f:["wings","caterpillar","fly","colorful","cocoon"]},
-    {w:"Lion", d:"easy", f:["roar","mane","king","cat","pride"]},
-    {w:"Elephant", d:"easy", f:["trunk","tusk","huge","gray","stomp"]},
-    {w:"Giraffe", d:"easy", f:["neck","tall","spots","leaves","long"]},
-    {w:"Monkey", d:"easy", f:["banana","swing","tail","jungle","ape"]},
-    {w:"Bear", d:"easy", f:["honey","cub","woods","growl","paws"]},
-    {w:"Penguin", d:"easy", f:["ice","waddle","cold","bird","swim"]},
-    {w:"Turtle", d:"easy", f:["shell","slow","green","reptile","snap"]},
-    {w:"Snake", d:"easy", f:["slither","hiss","scales","tongue","reptile"]},
-    {w:"Whale", d:"easy", f:["ocean","huge","spout","mammal","blowhole"]},
-    {w:"Shark", d:"easy", f:["ocean","fin","teeth","jaws","fish"]},
-    {w:"Owl", d:"easy", f:["hoot","night","bird","wise","feathers"]},
-    {w:"Deer", d:"easy", f:["antlers","forest","fawn","woods","buck"]},
-    {w:"Squirrel", d:"easy", f:["acorn","tail","tree","nuts","climb"]},
-    {w:"Goat", d:"easy", f:["horns","beard","bleat","climb","chew"]},
-    {w:"Turkey", d:"easy", f:["gobble","feathers","thanksgiving","bird","farm"]},
     {w:"Octopus", d:"hard", f:["eight","ocean","ink","arms","tentacles"]},
+    {w:"Dog", d:"easy", f:["puppy","bark","woof","pet","leash"]},
     {w:"Kangaroo", d:"hard", f:["pouch","hop","australia","joey","jump"]},
+    {w:"Cat", d:"easy", f:["kitten","meow","purr","whiskers","yarn"]},
     {w:"Zebra", d:"hard", f:["stripes","horse","black","white","herd"]},
+    {w:"Bird", d:"easy", f:["fly","wing","feather","nest","tweet"]},
     {w:"Camel", d:"hard", f:["hump","desert","sand","water","ride"]},
+    {w:"Fish", d:"easy", f:["swim","water","fin","gill","scales"]},
     {w:"Dolphin", d:"hard", f:["ocean","smart","jump","mammal","flipper"]},
+    {w:"Horse", d:"easy", f:["pony","neigh","saddle","mane","gallop"]},
     {w:"Flamingo", d:"hard", f:["pink","bird","legs","zoo","beak"]},
     {w:"Peacock", d:"hard", f:["feathers","fan","bird","pretty","tail"]},
+    {w:"Cow", d:"easy", f:["milk","moo","farm","calf","barn"]},
     {w:"Hedgehog", d:"hard", f:["spines","small","prickly","curl","garden"]},
+    {w:"Pig", d:"easy", f:["oink","mud","snout","pink","hog"]},
     {w:"Raccoon", d:"hard", f:["mask","trash","night","rings","tail"]},
+    {w:"Sheep", d:"easy", f:["wool","lamb","baa","flock","farm"]},
     {w:"Beaver", d:"hard", f:["dam","wood","river","teeth","tail"]},
+    {w:"Duck", d:"easy", f:["quack","pond","bill","feather","swim"]},
     {w:"Crocodile", d:"hard", f:["swamp","teeth","snap","river","alligator"]},
     {w:"Jellyfish", d:"hard", f:["sting","ocean","float","blob","tentacles"]},
+    {w:"Chicken", d:"easy", f:["egg","cluck","hen","rooster","coop"]},
     {w:"Seahorse", d:"hard", f:["ocean","tiny","horse","curl","fish"]},
+    {w:"Rabbit", d:"easy", f:["bunny","hop","carrot","ears","fluffy"]},
     {w:"Parrot", d:"hard", f:["talk","bird","colorful","pirate","beak"]},
+    {w:"Mouse", d:"easy", f:["cheese","squeak","small","tail","hole"]},
     {w:"Hamster", d:"hard", f:["wheel","pet","cage","small","cheeks"]},
+    {w:"Frog", d:"easy", f:["hop","pond","croak","green","ribbit"]},
     {w:"Cheetah", d:"hard", f:["fast","spots","cat","run","sprint"]},
+    {w:"Bee", d:"easy", f:["honey","hive","sting","yellow","buzz"]},
     {w:"Rhino", d:"hard", f:["horn","gray","thick","huge","africa"]},
     {w:"Hippo", d:"hard", f:["river","huge","mouth","water","yawn"]},
+    {w:"Butterfly", d:"easy", f:["wings","caterpillar","fly","colorful","cocoon"]},
     {w:"Panda", d:"hard", f:["bamboo","bear","china","black","white"]},
+    {w:"Lion", d:"easy", f:["roar","mane","king","cat","pride"]},
     {w:"Koala", d:"hard", f:["tree","australia","leaves","sleepy","eucalyptus"]},
-    {w:"Apple", d:"easy", f:["red","fruit","pie","core","tree"]},
-    {w:"Banana", d:"easy", f:["yellow","peel","fruit","monkey","curved"]},
-    {w:"Pizza", d:"easy", f:["cheese","slice","pepperoni","crust","sauce"]},
-    {w:"Bread", d:"easy", f:["loaf","slice","bake","toast","butter"]},
-    {w:"Milk", d:"easy", f:["white","drink","glass","dairy","cow"]},
-    {w:"Cheese", d:"easy", f:["yellow","mouse","cheddar","dairy","melt"]},
-    {w:"Egg", d:"easy", f:["shell","yolk","breakfast","oval","chicken"]},
-    {w:"Cookie", d:"easy", f:["bake","chocolate","sweet","chip","dessert"]},
-    {w:"Ice cream", d:"easy", f:["cold","cone","scoop","sweet","melt"]},
-    {w:"Carrot", d:"easy", f:["orange","rabbit","crunch","vegetable","stick"]},
-    {w:"Corn", d:"easy", f:["yellow","cob","kernel","vegetable","husk"]},
-    {w:"Grapes", d:"easy", f:["purple","vine","bunch","fruit","green"]},
-    {w:"Orange", d:"easy", f:["fruit","juice","peel","citrus","round"]},
-    {w:"Sandwich", d:"easy", f:["bread","lunch","filling","layers","cut"]},
-    {w:"Soup", d:"easy", f:["bowl","spoon","hot","liquid","broth"]},
-    {w:"Cake", d:"easy", f:["birthday","frosting","sweet","candles","layers"]},
-    {w:"Pancake", d:"easy", f:["breakfast","syrup","flat","flip","stack"]},
-    {w:"Popcorn", d:"easy", f:["movie","kernel","butter","snack","corn"]},
-    {w:"Watermelon", d:"easy", f:["green","seeds","red","summer","rind"]},
-    {w:"Hot dog", d:"easy", f:["bun","mustard","sausage","ketchup","dog"]},
-    {w:"Juice", d:"easy", f:["drink","fruit","glass","sweet","box"]},
-    {w:"Cereal", d:"easy", f:["breakfast","milk","bowl","flakes","spoon"]},
+    {w:"Elephant", d:"easy", f:["trunk","tusk","huge","gray","stomp"]},
     {w:"Spaghetti", d:"hard", f:["noodles","pasta","sauce","fork","italian"]},
+    {w:"Giraffe", d:"easy", f:["neck","tall","spots","leaves","long"]},
     {w:"Taco", d:"hard", f:["shell","salsa","meat","crunchy","tortilla"]},
     {w:"Pretzel", d:"hard", f:["salt","twist","snack","baked","dough"]},
+    {w:"Monkey", d:"easy", f:["banana","swing","tail","jungle","ape"]},
     {w:"Muffin", d:"hard", f:["bake","cup","blueberry","breakfast","top"]},
+    {w:"Bear", d:"easy", f:["honey","cub","woods","growl","paws"]},
     {w:"Yogurt", d:"hard", f:["creamy","spoon","dairy","fruit","cup"]},
+    {w:"Penguin", d:"easy", f:["ice","waddle","cold","bird","swim"]},
     {w:"Broccoli", d:"hard", f:["green","vegetable","trees","stalk","healthy"]},
+    {w:"Turtle", d:"easy", f:["shell","slow","green","reptile","snap"]},
     {w:"Strawberry", d:"hard", f:["red","berry","seeds","fruit","jam"]},
+    {w:"Snake", d:"easy", f:["slither","hiss","scales","tongue","reptile"]},
     {w:"Pineapple", d:"hard", f:["yellow","spiky","tropical","rings","fruit"]},
     {w:"Hamburger", d:"hard", f:["bun","patty","ketchup","cheese","burger"]},
+    {w:"Whale", d:"easy", f:["ocean","huge","spout","mammal","blowhole"]},
     {w:"Donut", d:"hard", f:["doughnut","hole","sweet","glaze","round"]},
+    {w:"Shark", d:"easy", f:["ocean","fin","teeth","jaws","fish"]},
     {w:"Waffle", d:"hard", f:["syrup","squares","breakfast","iron","crisp"]},
+    {w:"Owl", d:"easy", f:["hoot","night","bird","wise","feathers"]},
     {w:"Lemonade", d:"hard", f:["sour","yellow","drink","summer","lemon"]},
+    {w:"Deer", d:"easy", f:["antlers","forest","fawn","woods","buck"]},
     {w:"Peanut butter", d:"hard", f:["peanut","jelly","jar","sticky","sandwich"]},
     {w:"Salad", d:"hard", f:["lettuce","bowl","green","dressing","leaves"]},
+    {w:"Squirrel", d:"easy", f:["acorn","tail","tree","nuts","climb"]},
     {w:"Cupcake", d:"hard", f:["frosting","small","liner","birthday","cake"]},
+    {w:"Goat", d:"easy", f:["horns","beard","bleat","climb","chew"]},
     {w:"Smoothie", d:"hard", f:["blend","fruit","straw","thick","drink"]},
+    {w:"Turkey", d:"easy", f:["gobble","feathers","thanksgiving","bird","farm"]},
     {w:"French fries", d:"hard", f:["potato","salty","ketchup","crispy","fries"]},
+    {w:"Apple", d:"easy", f:["red","fruit","pie","core","tree"]},
     {w:"Mac and cheese", d:"hard", f:["cheese","pasta","elbow","noodles","yellow"]},
-    {w:"School", d:"easy", f:["teacher","class","learn","desk","students"]},
-    {w:"Home", d:"easy", f:["house","family","live","roof","rooms"]},
-    {w:"Park", d:"easy", f:["swing","grass","bench","outside","picnic"]},
-    {w:"Beach", d:"easy", f:["sand","ocean","waves","towel","shore"]},
-    {w:"Farm", d:"easy", f:["barn","animals","tractor","field","crops"]},
-    {w:"Store", d:"easy", f:["buy","shop","cart","money","aisle"]},
-    {w:"Zoo", d:"easy", f:["animals","cages","visit","tickets","lions"]},
-    {w:"Library", d:"easy", f:["books","quiet","shelves","borrow","hush"]},
-    {w:"Kitchen", d:"easy", f:["cook","stove","fridge","sink","oven"]},
-    {w:"Bedroom", d:"easy", f:["sleep","bed","pillow","night","closet"]},
+    {w:"Banana", d:"easy", f:["yellow","peel","fruit","monkey","curved"]},
     {w:"Museum", d:"hard", f:["art","old","visit","quiet","exhibit"]},
     {w:"Airport", d:"hard", f:["plane","luggage","runway","fly","tickets"]},
+    {w:"Pizza", d:"easy", f:["cheese","slice","pepperoni","crust","sauce"]},
     {w:"Hospital", d:"hard", f:["doctor","nurse","sick","patient","medicine"]},
+    {w:"Bread", d:"easy", f:["loaf","slice","bake","toast","butter"]},
     {w:"Island", d:"hard", f:["water","ocean","land","beach","surrounded"]},
+    {w:"Milk", d:"easy", f:["white","drink","glass","dairy","cow"]},
     {w:"Mountain", d:"hard", f:["climb","tall","peak","hike","snow"]},
+    {w:"Cheese", d:"easy", f:["yellow","mouse","cheddar","dairy","melt"]},
     {w:"Castle", d:"hard", f:["king","stone","tower","moat","knight"]},
     {w:"Playground", d:"hard", f:["slide","swing","recess","sandbox","kids"]},
+    {w:"Egg", d:"easy", f:["shell","yolk","breakfast","oval","chicken"]},
     {w:"Restaurant", d:"hard", f:["menu","waiter","table","order","eat"]},
+    {w:"Cookie", d:"easy", f:["bake","chocolate","sweet","chip","dessert"]},
     {w:"Campsite", d:"hard", f:["tent","fire","woods","marshmallow","camping"]},
+    {w:"Ice cream", d:"easy", f:["cold","cone","scoop","sweet","melt"]},
     {w:"Desert", d:"hard", f:["sand","dry","cactus","hot","dunes"]},
+    {w:"Carrot", d:"easy", f:["orange","rabbit","crunch","vegetable","stick"]},
     {w:"Forest", d:"hard", f:["trees","woods","hike","shade","animals"]},
+    {w:"Corn", d:"easy", f:["yellow","cob","kernel","vegetable","husk"]},
     {w:"Aquarium", d:"hard", f:["fish","tanks","water","sharks","visit"]},
     {w:"Bakery", d:"hard", f:["bread","oven","cake","smell","pastry"]},
+    {w:"Grapes", d:"easy", f:["purple","vine","bunch","fruit","green"]},
     {w:"Post office", d:"hard", f:["mail","stamp","letter","package","send"]},
+    {w:"Orange", d:"easy", f:["fruit","juice","peel","citrus","round"]},
     {w:"Circus", d:"hard", f:["clown","tent","acrobat","ring","show"]},
-    {w:"Ball", d:"easy", f:["round","throw","bounce","catch","kick"]},
-    {w:"Book", d:"easy", f:["pages","story","read","cover","chapter"]},
-    {w:"Chair", d:"easy", f:["sit","legs","seat","wood","furniture"]},
-    {w:"Bed", d:"easy", f:["sleep","pillow","blanket","mattress","night"]},
-    {w:"Shoe", d:"easy", f:["foot","lace","pair","sneaker","wear"]},
-    {w:"Hat", d:"easy", f:["head","brim","cap","wear","sun"]},
-    {w:"Cup", d:"easy", f:["drink","handle","mug","water","tea"]},
-    {w:"Spoon", d:"easy", f:["soup","eat","scoop","bowl","stir"]},
-    {w:"Car", d:"easy", f:["drive","wheels","road","engine","seat"]},
-    {w:"Bicycle", d:"easy", f:["pedals","helmet","wheels","ride","bike"]},
-    {w:"Door", d:"easy", f:["open","knob","close","room","enter"]},
-    {w:"Clock", d:"easy", f:["time","hands","tick","numbers","hour"]},
-    {w:"Phone", d:"easy", f:["call","ring","talk","text","pocket"]},
-    {w:"Pencil", d:"easy", f:["write","eraser","sharp","draw","wood"]},
-    {w:"Backpack", d:"easy", f:["school","straps","zipper","books","carry"]},
-    {w:"Umbrella", d:"easy", f:["rain","wet","open","handle","cover"]},
-    {w:"Pillow", d:"easy", f:["soft","bed","sleep","head","fluffy"]},
-    {w:"Lamp", d:"easy", f:["light","bulb","shade","night","switch"]},
-    {w:"Key", d:"easy", f:["lock","door","metal","open","unlock"]},
-    {w:"Toothbrush", d:"easy", f:["teeth","brush","paste","bathroom","morning"]},
-    {w:"Crayon", d:"easy", f:["color","draw","wax","box","school"]},
-    {w:"Bus", d:"easy", f:["school","ride","driver","yellow","wheels"]},
-    {w:"Map", d:"easy", f:["roads","directions","paper","places","world"]},
-    {w:"Globe", d:"easy", f:["earth","world","round","spin","countries"]},
-    {w:"Lunchbox", d:"easy", f:["school","lunch","food","carry","box"]},
-    {w:"Airplane", d:"easy", f:["fly","wings","sky","pilot","jet"]},
-    {w:"Train", d:"easy", f:["tracks","engine","station","railroad","whistle"]},
-    {w:"Boat", d:"easy", f:["water","sail","float","lake","ship"]},
-    {w:"Moon", d:"easy", f:["night","sky","crater","round","space"]},
-    {w:"Star", d:"easy", f:["sky","night","shine","twinkle","space"]},
-    {w:"Sun", d:"easy", f:["bright","sky","hot","day","yellow"]},
-    {w:"Rain", d:"easy", f:["wet","cloud","drops","storm","puddle"]},
-    {w:"Snow", d:"easy", f:["cold","white","winter","flake","shovel"]},
+    {w:"Sandwich", d:"easy", f:["bread","lunch","filling","layers","cut"]},
     {w:"Telescope", d:"hard", f:["stars","moon","far","space","lens"]},
+    {w:"Soup", d:"easy", f:["bowl","spoon","hot","liquid","broth"]},
     {w:"Compass", d:"hard", f:["north","direction","needle","hike","south"]},
     {w:"Calendar", d:"hard", f:["date","month","year","days","schedule"]},
+    {w:"Cake", d:"easy", f:["birthday","frosting","sweet","candles","layers"]},
     {w:"Suitcase", d:"hard", f:["travel","pack","clothes","trip","luggage"]},
+    {w:"Pancake", d:"easy", f:["breakfast","syrup","flat","flip","stack"]},
     {w:"Flashlight", d:"hard", f:["dark","batteries","beam","night","torch"]},
+    {w:"Popcorn", d:"easy", f:["movie","kernel","butter","snack","corn"]},
     {w:"Scissors", d:"hard", f:["cut","paper","sharp","blades","craft"]},
+    {w:"Watermelon", d:"easy", f:["green","seeds","red","summer","rind"]},
     {w:"Ladder", d:"hard", f:["climb","rungs","high","steps","tall"]},
+    {w:"Hot dog", d:"easy", f:["bun","mustard","sausage","ketchup","dog"]},
     {w:"Mirror", d:"hard", f:["glass","face","look","bathroom","reflection"]},
     {w:"Refrigerator", d:"hard", f:["cold","kitchen","ice","fridge","leftovers"]},
+    {w:"Juice", d:"easy", f:["drink","fruit","glass","sweet","box"]},
     {w:"Kite", d:"hard", f:["wind","string","sky","fly","tail"]},
+    {w:"Cereal", d:"easy", f:["breakfast","milk","bowl","flakes","spoon"]},
     {w:"Yo-yo", d:"hard", f:["string","toy","spin","up","down"]},
+    {w:"School", d:"easy", f:["teacher","class","learn","desk","students"]},
     {w:"Ruler", d:"hard", f:["measure","inches","straight","line","length"]},
+    {w:"Home", d:"easy", f:["house","family","live","roof","rooms"]},
     {w:"Glue", d:"hard", f:["sticky","stick","craft","bottle","school"]},
     {w:"Envelope", d:"hard", f:["letter","mail","stamp","paper","send"]},
+    {w:"Park", d:"easy", f:["swing","grass","bench","outside","picnic"]},
     {w:"Drum", d:"hard", f:["beat","music","sticks","bang","rhythm"]},
+    {w:"Beach", d:"easy", f:["sand","ocean","waves","towel","shore"]},
     {w:"Piano", d:"hard", f:["keys","music","bench","pedals","notes"]},
+    {w:"Farm", d:"easy", f:["barn","animals","tractor","field","crops"]},
     {w:"Camera", d:"hard", f:["picture","photo","lens","snap","memory"]},
+    {w:"Store", d:"easy", f:["buy","shop","cart","money","aisle"]},
     {w:"Candle", d:"hard", f:["flame","wax","light","wick","birthday"]},
+    {w:"Zoo", d:"easy", f:["animals","cages","visit","tickets","lions"]},
     {w:"Blanket", d:"hard", f:["warm","cover","soft","fleece","bed"]},
     {w:"Sunglasses", d:"hard", f:["sun","eyes","shade","bright","lenses"]},
-    {w:"Swim", d:"easy", f:["water","pool","splash","float","strokes"]},
-    {w:"Run", d:"easy", f:["fast","race","legs","jog","feet"]},
-    {w:"Jump", d:"easy", f:["hop","leap","up","high","rope"]},
-    {w:"Sing", d:"easy", f:["song","voice","music","tune","choir"]},
-    {w:"Read", d:"easy", f:["book","words","story","pages","quiet"]},
-    {w:"Draw", d:"easy", f:["pencil","picture","art","sketch","paper"]},
-    {w:"Sleep", d:"easy", f:["bed","dream","night","tired","rest"]},
-    {w:"Dance", d:"easy", f:["music","move","twirl","party","steps"]},
-    {w:"Cook", d:"easy", f:["kitchen","food","stove","recipe","chef"]},
-    {w:"Clap", d:"easy", f:["hands","applause","loud","cheer","together"]},
+    {w:"Library", d:"easy", f:["books","quiet","shelves","borrow","hush"]},
     {w:"Juggle", d:"hard", f:["toss","balls","three","circus","catch"]},
+    {w:"Kitchen", d:"easy", f:["cook","stove","fridge","sink","oven"]},
     {w:"Ski", d:"hard", f:["snow","poles","downhill","winter","slope"]},
+    {w:"Bedroom", d:"easy", f:["sleep","bed","pillow","night","closet"]},
     {w:"Whisper", d:"hard", f:["quiet","soft","secret","voice","talk"]},
+    {w:"Ball", d:"easy", f:["round","throw","bounce","catch","kick"]},
     {w:"Garden", d:"hard", f:["plants","soil","flowers","dig","grow"]},
     {w:"Whistle", d:"hard", f:["lips","tune","blow","high","sound"]},
+    {w:"Book", d:"easy", f:["pages","story","read","cover","chapter"]},
     {w:"Paint", d:"hard", f:["brush","canvas","color","wet","mural"]},
+    {w:"Chair", d:"easy", f:["sit","legs","seat","wood","furniture"]},
     {w:"Build", d:"hard", f:["blocks","tower","bricks","stack","fort"]},
+    {w:"Bed", d:"easy", f:["sleep","pillow","blanket","mattress","night"]},
     {w:"March", d:"hard", f:["parade","step","feet","together","rhythm"]},
+    {w:"Shoe", d:"easy", f:["foot","lace","pair","sneaker","wear"]},
     {w:"Stretch", d:"hard", f:["reach","bend","toes","arms","warmup"]},
+    {w:"Hat", d:"easy", f:["head","brim","cap","wear","sun"]},
     {w:"Skate", d:"hard", f:["ice","rink","blades","glide","winter"]},
     {w:"Fishing", d:"hard", f:["rod","hook","lake","bait","fish"]},
-    {w:"Bake", d:"hard", f:["oven","flour","cookies","cake","kitchen"]}
+    {w:"Cup", d:"easy", f:["drink","handle","mug","water","tea"]},
+    {w:"Bake", d:"hard", f:["oven","flour","cookies","cake","kitchen"]},
+    {w:"Spoon", d:"easy", f:["soup","eat","scoop","bowl","stir"]},
+    {w:"Firefighter", d:"hard", f:["fire","hose","truck","rescue","helmet"]},
+    {w:"Car", d:"easy", f:["drive","wheels","road","engine","seat"]},
+    {w:"Police officer", d:"hard", f:["law","badge","uniform","patrol","help"]},
+    {w:"Bicycle", d:"easy", f:["pedals","helmet","wheels","ride","bike"]},
+    {w:"Doctor", d:"hard", f:["hospital","sick","medicine","stethoscope","patient"]},
+    {w:"Nurse", d:"hard", f:["hospital","care","scrubs","patients","help"]},
+    {w:"Door", d:"easy", f:["open","knob","close","room","enter"]},
+    {w:"Farmer", d:"hard", f:["crops","fields","tractor","barn","grow"]},
+    {w:"Clock", d:"easy", f:["time","hands","tick","numbers","hour"]},
+    {w:"Baker", d:"hard", f:["bread","oven","flour","pastry","bake"]},
+    {w:"Phone", d:"easy", f:["call","ring","talk","text","pocket"]},
+    {w:"Chef", d:"hard", f:["kitchen","cook","restaurant","recipe","hat"]},
+    {w:"Pencil", d:"easy", f:["write","eraser","sharp","draw","wood"]},
+    {w:"Pilot", d:"hard", f:["plane","fly","cockpit","airplane","captain"]},
+    {w:"Backpack", d:"easy", f:["school","straps","zipper","books","carry"]},
+    {w:"Astronaut", d:"hard", f:["space","rocket","moon","suit","orbit"]},
+    {w:"Dentist", d:"hard", f:["teeth","drill","cavity","chair","smile"]},
+    {w:"Umbrella", d:"easy", f:["rain","wet","open","handle","cover"]},
+    {w:"Veterinarian", d:"hard", f:["animals","doctor","pets","clinic","vet"]},
+    {w:"Pillow", d:"easy", f:["soft","bed","sleep","head","fluffy"]},
+    {w:"Mail carrier", d:"hard", f:["letters","mail","bag","deliver","postal"]},
+    {w:"Lamp", d:"easy", f:["light","bulb","shade","night","switch"]},
+    {w:"Librarian", d:"hard", f:["books","library","quiet","shelves","checkout"]},
+    {w:"Key", d:"easy", f:["lock","door","metal","open","unlock"]},
+    {w:"Mechanic", d:"hard", f:["fix","car","engine","garage","tools"]},
+    {w:"Plumber", d:"hard", f:["pipes","water","leak","wrench","sink"]},
+    {w:"Toothbrush", d:"easy", f:["teeth","brush","paste","bathroom","morning"]},
+    {w:"Electrician", d:"hard", f:["wires","electricity","outlet","power","lights"]},
+    {w:"Crayon", d:"easy", f:["color","draw","wax","box","school"]},
+    {w:"Carpenter", d:"hard", f:["wood","build","hammer","saw","furniture"]},
+    {w:"Bus", d:"easy", f:["school","ride","driver","yellow","wheels"]},
+    {w:"Scientist", d:"hard", f:["experiment","lab","discover","research","test"]},
+    {w:"Map", d:"easy", f:["roads","directions","paper","places","world"]},
+    {w:"Author", d:"hard", f:["books","write","stories","writer","pages"]},
+    {w:"Globe", d:"easy", f:["earth","world","round","spin","countries"]},
+    {w:"Artist", d:"hard", f:["paint","draw","create","studio","picture"]},
+    {w:"Musician", d:"hard", f:["music","instrument","play","band","song"]},
+    {w:"Lunchbox", d:"easy", f:["school","lunch","food","carry","box"]},
+    {w:"Actor", d:"hard", f:["stage","play","movie","role","perform"]},
+    {w:"Airplane", d:"easy", f:["fly","wings","sky","pilot","jet"]},
+    {w:"Coach", d:"hard", f:["team","practice","sports","teach","sideline"]},
+    {w:"Train", d:"easy", f:["tracks","engine","station","railroad","whistle"]},
+    {w:"Referee", d:"hard", f:["whistle","rules","game","call","stripes"]},
+    {w:"Boat", d:"easy", f:["water","sail","float","lake","ship"]},
+    {w:"Judge", d:"hard", f:["court","law","robe","decision","gavel"]},
+    {w:"Mayor", d:"hard", f:["city","town","leader","elected","office"]},
+    {w:"Moon", d:"easy", f:["night","sky","crater","round","space"]},
+    {w:"President", d:"hard", f:["country","leader","white","house","vote"]},
+    {w:"Star", d:"easy", f:["sky","night","shine","twinkle","space"]},
+    {w:"Sailor", d:"hard", f:["ship","sea","navy","boat","ocean"]},
+    {w:"Sun", d:"easy", f:["bright","sky","hot","day","yellow"]},
+    {w:"Captain", d:"hard", f:["ship","lead","boat","in","charge"]},
+    {w:"Rain", d:"easy", f:["wet","cloud","drops","storm","puddle"]},
+    {w:"Cashier", d:"hard", f:["store","pay","register","checkout","money"]},
+    {w:"Barber", d:"hard", f:["hair","cut","scissors","shop","chair"]},
+    {w:"Snow", d:"easy", f:["cold","white","winter","flake","shovel"]},
+    {w:"Photographer", d:"hard", f:["camera","pictures","photos","lens","shoot"]},
+    {w:"Swim", d:"easy", f:["water","pool","splash","float","strokes"]},
+    {w:"Reporter", d:"hard", f:["news","story","write","interview","article"]},
+    {w:"Run", d:"easy", f:["fast","race","legs","jog","feet"]},
+    {w:"Zookeeper", d:"hard", f:["animals","zoo","care","feed","cages"]},
+    {w:"Jump", d:"easy", f:["hop","leap","up","high","rope"]},
+    {w:"Architect", d:"hard", f:["buildings","design","plans","draw","houses"]},
+    {w:"Sing", d:"easy", f:["song","voice","music","tune","choir"]},
+    {w:"Engineer", d:"hard", f:["design","build","machines","solve","plans"]},
+    {w:"Detective", d:"hard", f:["clues","solve","mystery","case","investigate"]},
+    {w:"Read", d:"easy", f:["book","words","story","pages","quiet"]},
+    {w:"Magician", d:"hard", f:["tricks","magic","hat","rabbit","illusion"]},
+    {w:"Draw", d:"easy", f:["pencil","picture","art","sketch","paper"]},
+    {w:"Cowboy", d:"hard", f:["horse","hat","ranch","lasso","boots"]},
+    {w:"Sleep", d:"easy", f:["bed","dream","night","tired","rest"]},
+    {w:"Knight", d:"hard", f:["armor","sword","castle","horse","medieval"]},
+    {w:"Dance", d:"easy", f:["music","move","twirl","party","steps"]},
+    {w:"Volcano", d:"hard", f:["lava","erupt","mountain","ash","crater"]},
+    {w:"Waterfall", d:"hard", f:["water","falls","cliff","cascade","river"]},
+    {w:"Cook", d:"easy", f:["kitchen","food","stove","recipe","chef"]},
+    {w:"Canyon", d:"hard", f:["deep","rock","river","gorge","walls"]},
+    {w:"Clap", d:"easy", f:["hands","applause","loud","cheer","together"]},
+    {w:"Valley", d:"hard", f:["low","hills","between","land","river"]},
+    {w:"Hand", d:"easy", f:["fingers","wave","palm","hold","five"]},
+    {w:"Lighthouse", d:"hard", f:["light","coast","ships","tower","beam"]},
+    {w:"Foot", d:"easy", f:["toes","shoe","walk","kick","sock"]},
+    {w:"Pyramid", d:"hard", f:["egypt","triangle","stone","tombs","ancient"]},
+    {w:"Eye", d:"easy", f:["see","look","blink","vision","lashes"]},
+    {w:"Stadium", d:"hard", f:["sports","seats","crowd","field","game"]},
+    {w:"Theater", d:"hard", f:["stage","play","seats","actors","show"]},
+    {w:"Ear", d:"easy", f:["hear","listen","sound","lobe","side"]},
+    {w:"Highway", d:"hard", f:["road","cars","fast","lanes","drive"]},
+    {w:"Nose", d:"easy", f:["smell","sniff","nostril","face","scent"]},
+    {w:"Village", d:"hard", f:["small","town","houses","rural","community"]},
+    {w:"Mouth", d:"easy", f:["lips","talk","eat","teeth","open"]},
+    {w:"Capital", d:"hard", f:["city","government","country","main","seat"]},
+    {w:"Tooth", d:"easy", f:["bite","white","dentist","chew","mouth"]},
+    {w:"Continent", d:"hard", f:["land","large","earth","seven","asia"]},
+    {w:"Country", d:"hard", f:["nation","border","flag","land","people"]},
+    {w:"Hair", d:"easy", f:["brush","head","comb","long","cut"]},
+    {w:"Equator", d:"hard", f:["middle","earth","hot","line","latitude"]},
+    {w:"Knee", d:"easy", f:["bend","leg","scrape","cap","crawl"]},
+    {w:"North Pole", d:"hard", f:["arctic","cold","santa","top","ice"]},
+    {w:"Elbow", d:"easy", f:["arm","bend","pointy","joint","sleeve"]},
+    {w:"South Pole", d:"hard", f:["antarctica","cold","bottom","penguins","ice"]},
+    {w:"Finger", d:"easy", f:["hand","point","five","ring","nail"]},
+    {w:"Glacier", d:"hard", f:["ice","slow","mountain","cold","melt"]},
+    {w:"Toe", d:"easy", f:["foot","five","nail","sandal","wiggle"]},
+    {w:"Harbor", d:"hard", f:["boats","dock","ships","water","port"]},
+    {w:"Tunnel", d:"hard", f:["through","mountain","dark","road","underground"]},
+    {w:"Arm", d:"easy", f:["hand","shoulder","reach","sleeve","hug"]},
+    {w:"Prairie", d:"hard", f:["grass","flat","plains","wildflowers","open"]},
+    {w:"Leg", d:"easy", f:["walk","knee","pants","two","run"]},
+    {w:"Tundra", d:"hard", f:["cold","frozen","arctic","treeless","north"]},
+    {w:"Head", d:"easy", f:["hair","face","hat","top","brain"]},
+    {w:"Reef", d:"hard", f:["coral","ocean","fish","underwater","colorful"]},
+    {w:"Tongue", d:"easy", f:["taste","lick","mouth","speak","pink"]},
+    {w:"Peninsula", d:"hard", f:["land","water","three","sides","stick"]},
+    {w:"Plateau", d:"hard", f:["flat","high","land","top","mesa"]},
+    {w:"Neck", d:"easy", f:["head","scarf","shoulders","throat","turn"]},
+    {w:"Oasis", d:"hard", f:["desert","water","palms","green","spring"]},
+    {w:"Shoulder", d:"easy", f:["arm","shrug","neck","carry","strap"]},
+    {w:"Delta", d:"hard", f:["river","mouth","sediment","fan","splits"]},
+    {w:"Thumb", d:"easy", f:["finger","hand","suck","up","glove"]},
+    {w:"Coast", d:"hard", f:["shore","ocean","beach","edge","land"]},
+    {w:"Cheek", d:"easy", f:["face","kiss","pink","smile","dimple"]},
+    {w:"Border", d:"hard", f:["line","between","countries","edge","cross"]},
+    {w:"Shirt", d:"easy", f:["buttons","sleeves","wear","collar","top"]},
+    {w:"Hemisphere", d:"hard", f:["half","earth","globe","north","south"]},
+    {w:"Latitude", d:"hard", f:["lines","map","equator","north","south"]},
+    {w:"Pants", d:"easy", f:["legs","wear","pockets","jeans","zipper"]},
+    {w:"Longitude", d:"hard", f:["lines","map","east","west","meridian"]},
+    {w:"Sock", d:"easy", f:["foot","pair","wear","shoe","ankle"]},
+    {w:"Atlas", d:"hard", f:["maps","book","countries","geography","pages"]},
+    {w:"Coat", d:"easy", f:["winter","warm","wear","zipper","cold"]},
+    {w:"Jungle", d:"hard", f:["rain","forest","thick","vines","animals"]},
+    {w:"Dress", d:"easy", f:["wear","skirt","girl","party","pretty"]},
+    {w:"Swamp", d:"hard", f:["wet","muddy","water","trees","marsh"]},
+    {w:"Meadow", d:"hard", f:["grass","flowers","field","open","sunny"]},
+    {w:"Jacket", d:"easy", f:["zipper","wear","warm","coat","hood"]},
+    {w:"Cliff", d:"hard", f:["edge","high","drop","rock","steep"]},
+    {w:"Boot", d:"easy", f:["foot","winter","tall","rain","wear"]},
+    {w:"Geyser", d:"hard", f:["hot","water","spray","steam","erupt"]},
+    {w:"Mitten", d:"easy", f:["hand","winter","warm","pair","finger"]},
+    {w:"Rapids", d:"hard", f:["river","fast","white","water","rocks"]},
+    {w:"Scarf", d:"easy", f:["neck","winter","wrap","warm","wool"]},
+    {w:"Marsh", d:"hard", f:["wetland","reeds","water","mud","birds"]},
+    {w:"Belt", d:"easy", f:["waist","buckle","pants","leather","hold"]},
+    {w:"Magnet", d:"hard", f:["attract","metal","poles","stick","pull"]},
+    {w:"Gravity", d:"hard", f:["pull","down","fall","earth","weight"]},
+    {w:"Pajamas", d:"easy", f:["sleep","night","wear","bed","soft"]},
+    {w:"Electricity", d:"hard", f:["power","shock","outlet","current","lights"]},
+    {w:"Slipper", d:"easy", f:["foot","soft","house","wear","indoor"]},
+    {w:"Shadow", d:"hard", f:["dark","light","shape","follow","sun"]},
+    {w:"Button", d:"easy", f:["shirt","sew","round","fasten","hole"]},
+    {w:"Echo", d:"hard", f:["sound","repeat","bounce","canyon","hear"]},
+    {w:"Zipper", d:"easy", f:["jacket","pull","teeth","close","coat"]},
+    {w:"Fossil", d:"hard", f:["bone","old","rock","dinosaur","imprint"]},
+    {w:"Dinosaur", d:"hard", f:["extinct","reptile","fossil","huge","prehistoric"]},
+    {w:"Pocket", d:"easy", f:["pants","put","hands","small","carry"]},
+    {w:"Earthquake", d:"hard", f:["shake","ground","fault","tremor","rumble"]},
+    {w:"Glove", d:"easy", f:["hand","fingers","winter","pair","wear"]},
+    {w:"Tornado", d:"hard", f:["twister","funnel","wind","storm","spin"]},
+    {w:"Skirt", d:"easy", f:["wear","twirl","girl","waist","dress"]},
+    {w:"Hurricane", d:"hard", f:["storm","wind","ocean","eye","rain"]},
+    {w:"Shorts", d:"easy", f:["summer","legs","wear","hot","pants"]},
+    {w:"Thermometer", d:"hard", f:["temperature","degrees","mercury","fever","measure"]},
+    {w:"Sweater", d:"easy", f:["wool","warm","wear","knit","winter"]},
+    {w:"Microscope", d:"hard", f:["tiny","lens","see","science","magnify"]},
+    {w:"Battery", d:"hard", f:["power","energy","cell","charge","positive"]},
+    {w:"Sandal", d:"easy", f:["foot","summer","open","strap","toes"]},
+    {w:"Planet", d:"hard", f:["orbit","space","round","solar","world"]},
+    {w:"Doll", d:"easy", f:["toy","baby","dress","play","hair"]},
+    {w:"Orbit", d:"hard", f:["circle","planet","path","around","space"]},
+    {w:"Puzzle", d:"easy", f:["pieces","fit","picture","jigsaw","solve"]},
+    {w:"Asteroid", d:"hard", f:["rock","space","orbit","belt","crash"]},
+    {w:"Teddy bear", d:"easy", f:["stuffed","toy","hug","soft","bear"]},
+    {w:"Comet", d:"hard", f:["tail","ice","space","orbit","shooting"]},
+    {w:"Constellation", d:"hard", f:["stars","pattern","sky","connect","night"]},
+    {w:"Wagon", d:"easy", f:["pull","wheels","toy","ride","red"]},
+    {w:"Oxygen", d:"hard", f:["air","breathe","gas","lungs","need"]},
+    {w:"Balloon", d:"easy", f:["air","float","party","pop","string"]},
+    {w:"Skeleton", d:"hard", f:["bones","body","frame","skull","inside"]},
+    {w:"Marble", d:"easy", f:["round","glass","roll","small","shoot"]},
+    {w:"Muscle", d:"hard", f:["strong","move","body","flex","tissue"]},
+    {w:"Jump rope", d:"easy", f:["skip","swing","jump","two","handles"]},
+    {w:"Heart", d:"hard", f:["beat","pump","blood","chest","love"]},
+    {w:"Bubbles", d:"easy", f:["soap","blow","float","pop","round"]},
+    {w:"Lungs", d:"hard", f:["breathe","air","chest","oxygen","inhale"]},
+    {w:"Brain", d:"hard", f:["think","head","mind","smart","nerves"]},
+    {w:"Chalk", d:"easy", f:["sidewalk","draw","dust","white","write"]},
+    {w:"Evaporation", d:"hard", f:["water","vapor","dry","sun","disappear"]},
+    {w:"Hula hoop", d:"easy", f:["waist","spin","circle","plastic","dance"]},
+    {w:"Friction", d:"hard", f:["rub","resist","heat","slow","drag"]},
+    {w:"Frisbee", d:"easy", f:["throw","disc","catch","fly","plastic"]},
+    {w:"Lever", d:"hard", f:["bar","lift","fulcrum","simple","machine"]},
+    {w:"Trampoline", d:"easy", f:["jump","bounce","net","high","spring"]},
+    {w:"Pulley", d:"hard", f:["rope","wheel","lift","groove","hoist"]},
+    {w:"Habitat", d:"hard", f:["home","animal","live","environment","place"]},
+    {w:"Dice", d:"easy", f:["roll","dots","six","game","cube"]},
+    {w:"Camouflage", d:"hard", f:["hide","blend","colors","disguise","match"]},
+    {w:"Domino", d:"easy", f:["dots","fall","line","tile","game"]},
+    {w:"Hibernation", d:"hard", f:["sleep","winter","bear","dormant","cold"]},
+    {w:"Blocks", d:"easy", f:["stack","build","toy","wood","tower"]},
+    {w:"Migration", d:"hard", f:["move","season","birds","travel","journey"]},
+    {w:"Stuffed animal", d:"easy", f:["toy","soft","hug","plush","bed"]},
+    {w:"Mammal", d:"hard", f:["warm","fur","milk","animal","baby"]},
+    {w:"Toy truck", d:"easy", f:["wheels","toy","dump","drive","small"]},
+    {w:"Reptile", d:"hard", f:["scales","cold","lizard","snake","eggs"]},
+    {w:"Amphibian", d:"hard", f:["frog","water","land","moist","toad"]},
+    {w:"Pinwheel", d:"easy", f:["wind","spin","blow","stick","color"]},
+    {w:"Insect", d:"hard", f:["bug","six","legs","antennae","small"]},
+    {w:"Jacks", d:"easy", f:["bounce","ball","metal","catch","game"]},
+    {w:"Mineral", d:"hard", f:["rock","crystal","earth","ore","stone"]},
+    {w:"Top", d:"easy", f:["spin","toy","point","twirl","string"]},
+    {w:"Crystal", d:"hard", f:["sparkle","mineral","facets","clear","geode"]},
+    {w:"Rice", d:"easy", f:["white","grain","bowl","cook","sticky"]},
+    {w:"Lava", d:"hard", f:["volcano","melted","rock","hot","flow"]},
+    {w:"Crater", d:"hard", f:["hole","impact","volcano","round","moon"]},
+    {w:"Butter", d:"easy", f:["bread","yellow","spread","melt","toast"]},
+    {w:"Violin", d:"hard", f:["strings","bow","instrument","chin","music"]},
+    {w:"Jam", d:"easy", f:["jelly","toast","sweet","fruit","jar"]},
+    {w:"Guitar", d:"hard", f:["strings","strum","instrument","chords","play"]},
+    {w:"Salt", d:"easy", f:["shaker","white","taste","salty","food"]},
+    {w:"Flute", d:"hard", f:["blow","instrument","holes","wind","silver"]},
+    {w:"Sugar", d:"easy", f:["sweet","white","spoon","bake","cube"]},
+    {w:"Trumpet", d:"hard", f:["brass","blow","valves","instrument","loud"]},
+    {w:"Oatmeal", d:"easy", f:["breakfast","bowl","warm","oats","spoon"]},
+    {w:"Harp", d:"hard", f:["strings","pluck","tall","instrument","angel"]},
+    {w:"Cello", d:"hard", f:["strings","bow","large","instrument","between"]},
+    {w:"Bagel", d:"easy", f:["breakfast","round","hole","toast","spread"]},
+    {w:"Clarinet", d:"hard", f:["reed","blow","woodwind","instrument","black"]},
+    {w:"Toast", d:"easy", f:["bread","butter","breakfast","crunchy","brown"]},
+    {w:"Trombone", d:"hard", f:["slide","brass","blow","instrument","long"]},
+    {w:"Bacon", d:"easy", f:["breakfast","crispy","salty","strip","fry"]},
+    {w:"Xylophone", d:"hard", f:["bars","mallets","hit","instrument","notes"]},
+    {w:"Ham", d:"easy", f:["pink","sandwich","meat","slice","salty"]},
+    {w:"Tambourine", d:"hard", f:["shake","jingle","hand","instrument","rhythm"]},
+    {w:"Orchestra", d:"hard", f:["musicians","conductor","symphony","instruments","play"]},
+    {w:"Potato", d:"easy", f:["brown","mash","bake","fry","skin"]},
+    {w:"Melody", d:"hard", f:["tune","song","notes","music","sing"]},
+    {w:"Tomato", d:"easy", f:["red","round","sauce","salad","seeds"]},
+    {w:"Opera", d:"hard", f:["sing","stage","dramatic","voice","theater"]},
+    {w:"Peas", d:"easy", f:["green","pod","small","vegetable","round"]},
+    {w:"Ballet", d:"hard", f:["dance","toes","tutu","graceful","stage"]},
+    {w:"Cucumber", d:"easy", f:["green","long","salad","cool","slice"]},
+    {w:"Conductor", d:"hard", f:["baton","lead","orchestra","direct","podium"]},
+    {w:"Celery", d:"easy", f:["green","crunch","stick","salad","strings"]},
+    {w:"Note", d:"hard", f:["music","staff","sound","written","pitch"]},
+    {w:"Chorus", d:"hard", f:["sing","together","group","refrain","voices"]},
+    {w:"Onion", d:"easy", f:["cry","layers","cook","white","smell"]},
+    {w:"Saxophone", d:"hard", f:["jazz","reed","brass","blow","instrument"]},
+    {w:"Mushroom", d:"easy", f:["cap","stem","cook","fungus","pizza"]},
+    {w:"Tuba", d:"hard", f:["big","brass","low","blow","instrument"]},
+    {w:"Peach", d:"easy", f:["fruit","fuzzy","pit","orange","juice"]},
+    {w:"Cymbal", d:"hard", f:["crash","brass","hit","loud","drum"]},
+    {w:"Pear", d:"easy", f:["fruit","green","shape","sweet","tree"]},
+    {w:"Soccer", d:"hard", f:["goal","kick","ball","field","team"]},
+    {w:"Basketball", d:"hard", f:["hoop","dribble","court","ball","net"]},
+    {w:"Plum", d:"easy", f:["fruit","purple","pit","sweet","skin"]},
+    {w:"Baseball", d:"hard", f:["bat","diamond","pitch","ball","glove"]},
+    {w:"Cherry", d:"easy", f:["red","fruit","pit","stem","sweet"]},
+    {w:"Football", d:"hard", f:["touchdown","field","tackle","ball","goal"]},
+    {w:"Lemon", d:"easy", f:["yellow","sour","fruit","juice","rind"]},
+    {w:"Tennis", d:"hard", f:["racket","net","court","serve","ball"]},
+    {w:"Lime", d:"easy", f:["green","sour","fruit","juice","citrus"]},
+    {w:"Golf", d:"hard", f:["club","hole","ball","green","swing"]},
+    {w:"Hockey", d:"hard", f:["puck","ice","stick","goal","skate"]},
+    {w:"Coconut", d:"easy", f:["brown","hairy","milk","white","tropical"]},
+    {w:"Volleyball", d:"hard", f:["net","spike","court","serve","ball"]},
+    {w:"Cracker", d:"easy", f:["salty","crunch","square","snack","cheese"]},
+    {w:"Gymnastics", d:"hard", f:["flip","balance","mat","tumble","beam"]},
+    {w:"Candy", d:"easy", f:["sweet","wrapper","sugar","treat","chew"]},
+    {w:"Karate", d:"hard", f:["belt","kick","martial","dojo","chop"]},
+    {w:"Lollipop", d:"easy", f:["stick","candy","lick","sweet","round"]},
+    {w:"Bowling", d:"hard", f:["pins","lane","ball","strike","alley"]},
+    {w:"Chocolate", d:"easy", f:["sweet","brown","candy","bar","melt"]},
+    {w:"Surfing", d:"hard", f:["wave","board","ocean","ride","balance"]},
+    {w:"Olympics", d:"hard", f:["games","medals","athletes","world","sports"]},
+    {w:"Pudding", d:"easy", f:["spoon","sweet","cup","dessert","soft"]},
+    {w:"Trophy", d:"hard", f:["award","cup","win","prize","gold"]},
+    {w:"Pie", d:"easy", f:["crust","fruit","bake","slice","dessert"]},
+    {w:"Goal", d:"hard", f:["score","net","aim","point","target"]},
+    {w:"Brownie", d:"easy", f:["chocolate","bake","square","fudgy","dessert"]},
+    {w:"Racket", d:"hard", f:["tennis","strings","hit","handle","swing"]},
+    {w:"Popsicle", d:"easy", f:["frozen","stick","melt","sweet","cold"]},
+    {w:"Helmet", d:"hard", f:["head","protect","hard","wear","safety"]},
+    {w:"Uniform", d:"hard", f:["team","clothes","matching","wear","sports"]},
+    {w:"Cocoa", d:"easy", f:["hot","chocolate","mug","winter","marshmallow"]},
+    {w:"Marathon", d:"hard", f:["run","long","race","miles","endurance"]},
+    {w:"Tea", d:"easy", f:["cup","hot","bag","drink","leaf"]},
+    {w:"Hurdle", d:"hard", f:["jump","track","race","barrier","leap"]},
+    {w:"Water", d:"easy", f:["drink","clear","glass","thirsty","wet"]},
+    {w:"Archery", d:"hard", f:["bow","arrow","target","aim","shoot"]},
+    {w:"Noodles", d:"easy", f:["bowl","slurp","long","soup","fork"]},
+    {w:"Wrestling", d:"hard", f:["grapple","mat","pin","hold","sport"]},
+    {w:"Beans", d:"easy", f:["pod","green","cook","can","vegetable"]},
+    {w:"Badminton", d:"hard", f:["birdie","racket","net","shuttle","hit"]},
+    {w:"Lacrosse", d:"hard", f:["stick","net","ball","goal","sport"]},
+    {w:"Grapefruit", d:"easy", f:["fruit","sour","pink","half","breakfast"]},
+    {w:"Softball", d:"hard", f:["underhand","diamond","bat","ball","glove"]},
+    {w:"Blueberry", d:"easy", f:["small","blue","fruit","muffin","bush"]},
+    {w:"Paragraph", d:"hard", f:["sentences","writing","indent","topic","text"]},
+    {w:"Pickle", d:"easy", f:["cucumber","sour","jar","green","crunch"]},
+    {w:"Noun", d:"hard", f:["person","place","thing","word","grammar"]},
+    {w:"Grilled cheese", d:"easy", f:["sandwich","melt","bread","toasted","yellow"]},
+    {w:"Verb", d:"hard", f:["action","word","doing","grammar","sentence"]},
+    {w:"Adjective", d:"hard", f:["describes","word","grammar","quality","noun"]},
+    {w:"Scrambled eggs", d:"easy", f:["breakfast","pan","yellow","fork","fluffy"]},
+    {w:"Syllable", d:"hard", f:["beat","word","sound","clap","part"]},
+    {w:"Mashed potatoes", d:"easy", f:["butter","fluffy","side","fork","white"]},
+    {w:"Rhyme", d:"hard", f:["sounds","alike","poem","end","words"]},
+    {w:"French toast", d:"easy", f:["breakfast","syrup","egg","bread","cinnamon"]},
+    {w:"Fable", d:"hard", f:["story","moral","animals","lesson","aesop"]},
+    {w:"Sausage", d:"easy", f:["breakfast","link","meat","brown","fry"]},
+    {w:"Myth", d:"hard", f:["story","gods","ancient","legend","explain"]},
+    {w:"Meatball", d:"easy", f:["round","sauce","meat","spaghetti","fork"]},
+    {w:"Timeline", d:"hard", f:["dates","order","history","line","events"]},
+    {w:"Century", d:"hard", f:["hundred","years","time","history","long"]},
+    {w:"Granola", d:"easy", f:["oats","crunch","breakfast","yogurt","clusters"]},
+    {w:"Pioneer", d:"hard", f:["settler","west","wagon","first","frontier"]},
+    {w:"Cotton candy", d:"easy", f:["fair","pink","sugar","fluffy","stick"]},
+    {w:"Colony", d:"hard", f:["settlers","new","land","group","found"]},
+    {w:"Snow cone", d:"easy", f:["ice","syrup","cup","summer","cold"]},
+    {w:"Ancient", d:"hard", f:["old","long","ago","history","past"]},
+    {w:"Kiwi", d:"easy", f:["fruit","green","fuzzy","seeds","brown"]},
+    {w:"Constitution", d:"hard", f:["laws","rules","country","document","government"]},
+    {w:"Vote", d:"hard", f:["choose","ballot","election","decide","citizen"]},
+    {w:"Mango", d:"easy", f:["fruit","tropical","orange","sweet","pit"]},
+    {w:"Law", d:"hard", f:["rule","government","obey","legal","bill"]},
+    {w:"Raisin", d:"easy", f:["grape","dried","small","wrinkle","box"]},
+    {w:"Citizen", d:"hard", f:["country","member","rights","person","vote"]},
+    {w:"Peanut", d:"easy", f:["nut","shell","brown","butter","salty"]},
+    {w:"Invention", d:"hard", f:["create","new","idea","patent","device"]},
+    {w:"Cantaloupe", d:"easy", f:["melon","orange","seeds","rind","sweet"]},
+    {w:"Experiment", d:"hard", f:["test","science","try","hypothesis","lab"]},
+    {w:"Applesauce", d:"easy", f:["apple","jar","smooth","snack","spoon"]},
+    {w:"Hypothesis", d:"hard", f:["guess","science","predict","test","idea"]},
+    {w:"Diagram", d:"hard", f:["drawing","labels","explain","picture","parts"]},
+    {w:"Nachos", d:"easy", f:["chips","cheese","salsa","plate","crunch"]},
+    {w:"Graph", d:"hard", f:["chart","data","bars","line","numbers"]},
+    {w:"Burrito", d:"easy", f:["tortilla","wrap","beans","fill","fold"]},
+    {w:"Fraction", d:"hard", f:["part","whole","half","numerator","piece"]},
+    {w:"Quesadilla", d:"easy", f:["tortilla","cheese","fold","pan","triangle"]},
+    {w:"Perimeter", d:"hard", f:["around","distance","edge","shape","measure"]},
+    {w:"Hot chocolate", d:"easy", f:["mug","cocoa","warm","marshmallow","winter"]},
+    {w:"Angle", d:"hard", f:["corner","degrees","turn","geometry","two"]},
+    {w:"Triangle", d:"hard", f:["three","sides","shape","corners","geometry"]},
+    {w:"Tiger", d:"easy", f:["stripes","orange","roar","cat","jungle"]},
+    {w:"Square", d:"hard", f:["four","equal","sides","shape","corners"]},
+    {w:"Fox", d:"easy", f:["red","tail","sly","woods","den"]},
+    {w:"Circle", d:"hard", f:["round","shape","curve","center","disk"]},
+    {w:"Wolf", d:"easy", f:["howl","pack","moon","wild","dog"]},
+    {w:"Rectangle", d:"hard", f:["four","sides","long","shape","corners"]},
+    {w:"Bat", d:"easy", f:["wings","night","cave","hang","fly"]},
+    {w:"Cube", d:"hard", f:["six","square","faces","box","block"]},
+    {w:"Ant", d:"easy", f:["tiny","hill","picnic","six","line"]},
+    {w:"Sphere", d:"hard", f:["ball","round","globe","orb","shape"]},
+    {w:"Cylinder", d:"hard", f:["tube","round","can","circles","shape"]},
+    {w:"Spider", d:"easy", f:["web","eight","legs","crawl","bug"]},
+    {w:"Pattern", d:"hard", f:["repeat","design","sequence","regular","designs"]},
+    {w:"Ladybug", d:"easy", f:["red","spots","bug","round","garden"]},
+    {w:"Estimate", d:"hard", f:["guess","about","close","number","rough"]},
+    {w:"Worm", d:"easy", f:["dirt","wiggle","soil","long","pink"]},
+    {w:"Decimal", d:"hard", f:["point","tenths","number","dot","fraction"]},
+    {w:"Crab", d:"easy", f:["claws","beach","sideways","shell","ocean"]},
+    {w:"Jaguar", d:"hard", f:["spots","cat","fast","jungle","rosettes"]},
+    {w:"Leopard", d:"hard", f:["spots","cat","climb","africa","rosettes"]},
+    {w:"Seal", d:"easy", f:["flippers","ocean","bark","whiskers","rock"]},
+    {w:"Gorilla", d:"hard", f:["ape","large","chest","primate","jungle"]},
+    {w:"Otter", d:"easy", f:["river","float","playful","fur","swim"]},
+    {w:"Sloth", d:"hard", f:["slow","tree","hang","claws","lazy"]},
+    {w:"Moose", d:"easy", f:["antlers","big","woods","brown","hooves"]},
+    {w:"Armadillo", d:"hard", f:["armor","shell","roll","mammal","texas"]},
+    {w:"Goose", d:"easy", f:["honk","bird","neck","flock","pond"]},
+    {w:"Porcupine", d:"hard", f:["quills","sharp","rodent","needles","defend"]},
+    {w:"Eagle", d:"easy", f:["bird","wings","nest","soar","beak"]},
+    {w:"Platypus", d:"hard", f:["bill","mammal","egg","australia","duck"]},
+    {w:"Walrus", d:"hard", f:["tusks","blubber","arctic","whiskers","ice"]},
+    {w:"Robin", d:"easy", f:["bird","red","breast","worm","spring"]},
+    {w:"Narwhal", d:"hard", f:["tusk","whale","arctic","horn","ocean"]},
+    {w:"Donkey", d:"easy", f:["hee","haw","ears","farm","stubborn"]},
+    {w:"Manatee", d:"hard", f:["sea","cow","gentle","slow","mammal"]},
+    {w:"Skunk", d:"easy", f:["spray","stripe","smell","black","white"]},
+    {w:"Stingray", d:"hard", f:["flat","ocean","tail","sting","wings"]},
+    {w:"Toad", d:"easy", f:["wart","hop","bumpy","pond","green"]},
+    {w:"Toucan", d:"hard", f:["beak","big","colorful","bird","tropical"]},
+    {w:"Vulture", d:"hard", f:["bird","scavenge","bald","soar","sky"]},
+    {w:"Lizard", d:"easy", f:["scales","tail","reptile","sun","scurry"]},
+    {w:"Ostrich", d:"hard", f:["bird","fast","big","flightless","egg"]},
+    {w:"Snail", d:"easy", f:["shell","slow","slime","garden","spiral"]},
+    {w:"Iguana", d:"hard", f:["lizard","green","spikes","tropical","reptile"]},
+    {w:"Starfish", d:"easy", f:["ocean","five","arms","sea","sand"]},
+    {w:"Chameleon", d:"hard", f:["color","change","lizard","tongue","camouflage"]},
+    {w:"Goldfish", d:"easy", f:["pet","bowl","orange","swim","fins"]},
+    {w:"Cobra", d:"hard", f:["snake","hood","venom","hiss","reptile"]},
+    {w:"Rooster", d:"easy", f:["crow","morning","farm","comb","bird"]},
+    {w:"Scorpion", d:"hard", f:["stinger","tail","claws","desert","arachnid"]},
+    {w:"Tarantula", d:"hard", f:["spider","hairy","large","legs","bite"]},
+    {w:"Swan", d:"easy", f:["white","bird","neck","graceful","pond"]},
+    {w:"Lobster", d:"hard", f:["claws","ocean","shell","red","seafood"]},
+    {w:"Crow", d:"easy", f:["black","bird","caw","smart","fly"]},
+    {w:"Bison", d:"hard", f:["herd","plains","horns","shaggy","buffalo"]},
+    {w:"Pigeon", d:"easy", f:["bird","city","gray","coo","statue"]},
+    {w:"Antelope", d:"hard", f:["horns","fast","plains","graceful","herd"]},
+    {w:"Chick", d:"easy", f:["baby","peep","yellow","chicken","fluffy"]},
+    {w:"Hyena", d:"hard", f:["laugh","scavenge","africa","pack","jaws"]},
+    {w:"Coyote", d:"hard", f:["howl","wild","dog","desert","clever"]},
+    {w:"Lamb", d:"easy", f:["baby","sheep","wool","baa","soft"]},
+    {w:"Polar bear", d:"hard", f:["white","arctic","ice","swim","bear"]},
+    {w:"Chipmunk", d:"easy", f:["stripes","cheeks","nuts","small","woods"]},
+    {w:"Alpaca", d:"hard", f:["wool","fleece","andes","herd","soft"]},
+    {w:"Guinea pig", d:"easy", f:["pet","squeak","cage","fur","small"]},
+    {w:"Llama", d:"hard", f:["spit","andes","pack","wool","long"]},
+    {w:"Gecko", d:"easy", f:["lizard","wall","toes","sticky","tail"]},
+    {w:"Reindeer", d:"hard", f:["antlers","santa","arctic","pull","sleigh"]},
+    {w:"Firefly", d:"easy", f:["glow","night","bug","light","summer"]},
+    {w:"Wolverine", d:"hard", f:["fierce","mammal","claws","tough","north"]},
+    {w:"Axolotl", d:"hard", f:["salamander","gills","pink","water","smile"]},
+    {w:"Dragonfly", d:"easy", f:["wings","pond","bug","hover","insect"]},
+    {w:"Squid", d:"hard", f:["tentacles","ink","ocean","arms","cephalopod"]},
+    {w:"Grasshopper", d:"easy", f:["hop","green","legs","bug","jump"]},
+    {w:"Shrimp", d:"hard", f:["small","ocean","shell","curved","seafood"]},
+    {w:"Pelican", d:"easy", f:["beak","pouch","bird","fish","ocean"]},
+    {w:"Newt", d:"hard", f:["amphibian","pond","tail","moist","small"]},
+    {w:"Woodpecker", d:"easy", f:["beak","tree","peck","bird","hole"]},
+    {w:"Salamander", d:"hard", f:["amphibian","moist","tail","lizard","damp"]},
+    {w:"Falcon", d:"hard", f:["bird","fast","prey","dive","beak"]},
+    {w:"Hummingbird", d:"easy", f:["tiny","wings","hover","flower","fast"]},
+    {w:"Macaw", d:"hard", f:["parrot","colorful","tropical","beak","talk"]},
+    {w:"Blue jay", d:"easy", f:["bird","blue","loud","crest","feeder"]},
+    {w:"Chimpanzee", d:"hard", f:["ape","smart","primate","tools","jungle"]},
+    {w:"Cardinal", d:"easy", f:["bird","red","crest","winter","song"]},
+    {w:"Orangutan", d:"hard", f:["ape","red","swing","rainforest","arms"]},
+    {w:"Buffalo", d:"easy", f:["herd","horns","plains","large","shaggy"]},
+    {w:"Gazelle", d:"hard", f:["leap","horns","fast","africa","graceful"]},
+    {w:"Piglet", d:"easy", f:["baby","pig","pink","small","oink"]},
+    {w:"Panther", d:"hard", f:["black","cat","stealth","jungle","roar"]},
+    {w:"Pharmacist", d:"hard", f:["medicine","pharmacy","pills","prescription","drugs"]},
+    {w:"Foal", d:"easy", f:["baby","horse","young","legs","mare"]},
+    {w:"Lifeguard", d:"hard", f:["pool","rescue","watch","whistle","swim"]},
+    {w:"Calf", d:"easy", f:["baby","cow","moo","young","farm"]},
+    {w:"Ranger", d:"hard", f:["park","forest","protect","nature","uniform"]},
+    {w:"Duckling", d:"easy", f:["baby","duck","yellow","follow","pond"]},
+    {w:"Blacksmith", d:"hard", f:["metal","forge","hammer","anvil","iron"]},
+    {w:"Gosling", d:"easy", f:["baby","goose","fluffy","yellow","honk"]},
+    {w:"Poet", d:"hard", f:["poems","verse","write","rhyme","words"]},
+    {w:"Journalist", d:"hard", f:["news","write","report","article","press"]},
+    {w:"Beetle", d:"easy", f:["bug","shell","hard","crawl","insect"]},
+    {w:"Principal", d:"hard", f:["school","leader","office","head","students"]},
+    {w:"Moth", d:"easy", f:["wings","night","light","bug","fly"]},
+    {w:"Professor", d:"hard", f:["college","teach","university","lecture","class"]},
+    {w:"Caterpillar", d:"easy", f:["crawl","legs","leaf","butterfly","fuzzy"]},
+    {w:"Grocer", d:"hard", f:["store","food","sell","market","shop"]},
+    {w:"Bathroom", d:"easy", f:["toilet","sink","shower","towel","wash"]},
+    {w:"Florist", d:"hard", f:["flowers","shop","bouquet","arrange","petals"]},
+    {w:"Gardener", d:"hard", f:["plants","soil","weeds","grow","yard"]},
+    {w:"Garage", d:"easy", f:["car","door","tools","park","driveway"]},
+    {w:"Paramedic", d:"hard", f:["ambulance","emergency","help","medic","rescue"]},
+    {w:"Yard", d:"easy", f:["grass","outside","house","play","fence"]},
+    {w:"Surgeon", d:"hard", f:["operate","doctor","surgery","scalpel","hospital"]},
+    {w:"Basement", d:"easy", f:["downstairs","house","storage","stairs","dark"]},
+    {w:"Translator", d:"hard", f:["language","words","interpret","change","speak"]},
+    {w:"Attic", d:"easy", f:["upstairs","roof","storage","dusty","boxes"]},
+    {w:"Composer", d:"hard", f:["music","write","symphony","notes","create"]},
+    {w:"Porch", d:"easy", f:["front","house","steps","swing","door"]},
+    {w:"Sculptor", d:"hard", f:["statue","clay","carve","art","stone"]},
+    {w:"University", d:"hard", f:["college","students","campus","higher","learn"]},
+    {w:"Driveway", d:"easy", f:["car","park","house","garage","pavement"]},
+    {w:"Greenhouse", d:"hard", f:["glass","plants","warm","grow","humid"]},
+    {w:"Sidewalk", d:"easy", f:["walk","concrete","street","path","crack"]},
+    {w:"Orchard", d:"hard", f:["fruit","trees","apples","grow","rows"]},
+    {w:"Street", d:"easy", f:["cars","road","cross","houses","sign"]},
+    {w:"Iceberg", d:"hard", f:["ice","ocean","float","huge","titanic"]},
+    {w:"Bridge", d:"easy", f:["cross","river","over","span","road"]},
+    {w:"Planetarium", d:"hard", f:["stars","dome","show","space","sky"]},
+    {w:"Observatory", d:"hard", f:["telescope","stars","dome","night","look"]},
+    {w:"Pond", d:"easy", f:["water","ducks","small","lily","frogs"]},
+    {w:"Galaxy", d:"hard", f:["stars","milky","space","spiral","billions"]},
+    {w:"Lake", d:"easy", f:["water","swim","boat","big","shore"]},
+    {w:"Robot", d:"hard", f:["machine","program","metal","automatic","sensors"]},
+    {w:"River", d:"easy", f:["water","flow","current","bank","fish"]},
+    {w:"Prism", d:"hard", f:["light","rainbow","triangle","glass","split"]},
+    {w:"Ocean", d:"easy", f:["salt","waves","beach","big","water"]},
+    {w:"Pendulum", d:"hard", f:["swing","clock","weight","back","forth"]},
+    {w:"Pool", d:"easy", f:["swim","water","splash","dive","summer"]},
+    {w:"Boil", d:"hard", f:["water","bubbles","hot","stove","rolling"]},
+    {w:"Grill", d:"hard", f:["barbecue","cook","grate","outside","char"]},
+    {w:"Treehouse", d:"easy", f:["tree","climb","fort","up","play"]},
+    {w:"Roast", d:"hard", f:["oven","cook","meat","heat","brown"]},
+    {w:"Classroom", d:"easy", f:["school","desks","teacher","learn","students"]},
+    {w:"Recipe", d:"hard", f:["instructions","cook","ingredients","steps","make"]},
+    {w:"Playroom", d:"easy", f:["toys","play","kids","room","blocks"]},
+    {w:"Ingredient", d:"hard", f:["recipe","part","food","item","needed"]},
+    {w:"Hallway", d:"easy", f:["walk","doors","long","school","corridor"]},
+    {w:"Dough", d:"hard", f:["flour","knead","bread","rise","soft"]},
+    {w:"Knead", d:"hard", f:["dough","push","fold","bread","hands"]},
+    {w:"Stairs", d:"easy", f:["steps","up","down","climb","railing"]},
+    {w:"Chess", d:"hard", f:["board","king","strategy","pieces","checkmate"]},
+    {w:"Window", d:"easy", f:["glass","look","open","pane","see"]},
+    {w:"Origami", d:"hard", f:["paper","fold","japanese","crane","art"]},
+    {w:"Table", d:"easy", f:["eat","legs","top","sit","wood"]},
+    {w:"Knit", d:"hard", f:["yarn","needles","sweater","loops","stitches"]},
+    {w:"Couch", d:"easy", f:["sit","cushions","living","soft","sofa"]},
+    {w:"Sew", d:"hard", f:["needle","thread","stitch","fabric","mend"]},
+    {w:"Rug", d:"easy", f:["floor","soft","carpet","room","under"]},
+    {w:"Hike", d:"hard", f:["trail","walk","woods","boots","backpack"]},
+    {w:"Paddle", d:"hard", f:["canoe","oar","water","row","blade"]},
+    {w:"Towel", d:"easy", f:["dry","bath","soft","hang","wet"]},
+    {w:"Camping", d:"hard", f:["tent","woods","fire","sleep","outdoors"]},
+    {w:"Soap", d:"easy", f:["wash","bubbles","hands","bar","clean"]},
+    {w:"Solar system", d:"hard", f:["planets","sun","orbit","space","eight"]},
+    {w:"Plate", d:"easy", f:["eat","round","food","dish","dinner"]},
+    {w:"Milky Way", d:"hard", f:["galaxy","stars","band","night","sky"]},
+    {w:"Bowl", d:"easy", f:["soup","round","cereal","spoon","deep"]},
+    {w:"Barometer", d:"hard", f:["pressure","air","weather","measure","dial"]},
+    {w:"Rain gauge", d:"hard", f:["rain","measure","inches","collect","weather"]},
+    {w:"Fork", d:"easy", f:["eat","tines","stab","dinner","utensil"]},
+    {w:"Scale", d:"hard", f:["weight","measure","balance","pounds","heavy"]},
+    {w:"Knife", d:"easy", f:["cut","sharp","blade","spread","kitchen"]},
+    {w:"Balance", d:"hard", f:["scale","equal","weigh","level","even"]},
+    {w:"Pot", d:"easy", f:["cook","boil","lid","stove","soup"]},
+    {w:"Lens", d:"hard", f:["glass","focus","magnify","light","curve"]},
+    {w:"Pan", d:"easy", f:["fry","cook","stove","handle","flat"]},
+    {w:"Laser", d:"hard", f:["light","beam","focused","red","pointer"]},
+    {w:"Oven", d:"easy", f:["bake","hot","cook","kitchen","door"]},
+    {w:"Password", d:"hard", f:["secret","login","code","letters","protect"]},
+    {w:"Email", d:"hard", f:["message","send","inbox","computer","letter"]},
+    {w:"Toaster", d:"easy", f:["bread","pop","breakfast","slots","brown"]},
+    {w:"Lab report", d:"hard", f:["experiment","write","results","science","conclusion"]},
+    {w:"Broom", d:"easy", f:["sweep","floor","bristles","handle","clean"]},
+    {w:"Food chain", d:"hard", f:["eat","energy","predator","plants","animals"]},
+    {w:"Bucket", d:"easy", f:["carry","water","pail","handle","fill"]},
+    {w:"Predator", d:"hard", f:["hunt","eat","prey","animal","chase"]},
+    {w:"Basket", d:"easy", f:["carry","weave","handle","picnic","hold"]},
+    {w:"Prey", d:"hard", f:["hunted","eaten","animal","victim","flee"]},
+    {w:"Erosion", d:"hard", f:["wear","water","soil","wind","away"]},
+    {w:"Box", d:"easy", f:["cardboard","put","lid","square","pack"]},
+    {w:"Mineral vein", d:"hard", f:["ore","rock","streak","metal","mine"]},
+    {w:"Bottle", d:"easy", f:["drink","cap","glass","water","plastic"]},
+    {w:"Geode", d:"hard", f:["rock","crystals","hollow","break","sparkle"]},
+    {w:"Television", d:"easy", f:["watch","screen","remote","show","living"]},
+    {w:"Stalactite", d:"hard", f:["cave","ceiling","drip","icicle","mineral"]},
+    {w:"Computer", d:"easy", f:["screen","keyboard","type","mouse","desk"]},
+    {w:"Stalagmite", d:"hard", f:["cave","floor","drip","rise","mineral"]},
+    {w:"Keyboard", d:"easy", f:["type","keys","letters","computer","buttons"]},
+    {w:"Photosynthesis", d:"hard", f:["plants","sun","food","leaves","green"]},
+    {w:"Chlorophyll", d:"hard", f:["green","plants","leaves","pigment","color"]},
+    {w:"Remote", d:"easy", f:["buttons","television","change","click","channel"]},
+    {w:"Germination", d:"hard", f:["seed","sprout","grow","begin","soil"]},
+    {w:"Fan", d:"easy", f:["blow","air","spin","cool","blades"]},
+    {w:"Pollination", d:"hard", f:["pollen","bees","flowers","fertilize","transfer"]},
+    {w:"Vacuum", d:"easy", f:["clean","suck","floor","carpet","loud"]},
+    {w:"Metamorphosis", d:"hard", f:["change","caterpillar","butterfly","transform","stages"]},
+    {w:"Microwave", d:"easy", f:["heat","food","beep","kitchen","quick"]},
+    {w:"Vertebrate", d:"hard", f:["backbone","animal","spine","bones","skeleton"]},
+    {w:"Invertebrate", d:"hard", f:["no","backbone","insect","spineless","animal"]},
+    {w:"Sink", d:"easy", f:["water","wash","faucet","dishes","kitchen"]},
+    {w:"Herbivore", d:"hard", f:["plants","eat","animal","vegetarian","graze"]},
+    {w:"Bathtub", d:"easy", f:["bath","water","soap","wash","tub"]},
+    {w:"Carnivore", d:"hard", f:["meat","eat","animal","predator","flesh"]},
+    {w:"Toilet", d:"easy", f:["bathroom","flush","seat","paper","wash"]},
+    {w:"Omnivore", d:"hard", f:["plants","meat","both","eat","animal"]},
+    {w:"Shower", d:"easy", f:["water","wash","soap","bathroom","spray"]},
+    {w:"Nocturnal", d:"hard", f:["night","active","awake","dark","sleep"]},
+    {w:"Faucet", d:"easy", f:["water","sink","turn","handle","drip"]},
+    {w:"Diurnal", d:"hard", f:["day","active","awake","daylight","animals"]},
+    {w:"Warm blooded", d:"hard", f:["mammal","temperature","constant","body","bird"]},
+    {w:"Drawer", d:"easy", f:["pull","open","socks","clothes","slide"]},
+    {w:"Cold blooded", d:"hard", f:["reptile","temperature","outside","sun","lizard"]},
+    {w:"Shelf", d:"easy", f:["books","put","wall","hold","board"]},
+    {w:"Exoskeleton", d:"hard", f:["outside","shell","insect","armor","hard"]},
+    {w:"Closet", d:"easy", f:["clothes","hang","door","hangers","storage"]},
+    {w:"Gills", d:"hard", f:["fish","breathe","water","slits","oxygen"]},
+    {w:"Curtain", d:"easy", f:["window","hang","cloth","close","rod"]},
+    {w:"Inhale", d:"hard", f:["breathe","air","lungs","draw","chest"]},
+    {w:"Blubber", d:"hard", f:["fat","whale","warm","thick","seal"]},
+    {w:"Mailbox", d:"easy", f:["letters","flag","post","outside","mail"]},
+    {w:"Animal tracks", d:"hard", f:["footprints","mud","trail","paw","follow"]},
+    {w:"Doorbell", d:"easy", f:["ring","press","door","button","visitor"]},
+    {w:"Migration route", d:"hard", f:["path","birds","season","travel","flyway"]},
+    {w:"Doormat", d:"easy", f:["wipe","feet","door","welcome","rug"]},
+    {w:"Hibernation den", d:"hard", f:["sleep","winter","cave","bear","rest"]},
+    {w:"Fence", d:"easy", f:["yard","wood","gate","posts","around"]},
+    {w:"Food web", d:"hard", f:["connected","chains","energy","eat","ecosystem"]},
+    {w:"Gate", d:"easy", f:["fence","open","latch","swing","yard"]},
+    {w:"Ecosystem", d:"hard", f:["community","living","environment","habitat","together"]},
+    {w:"Biome", d:"hard", f:["region","climate","plants","animals","large"]},
+    {w:"Swing", d:"easy", f:["seat","back","forth","playground","chains"]},
+    {w:"Climate", d:"hard", f:["weather","long","average","region","pattern"]},
+    {w:"Slide", d:"easy", f:["down","playground","fast","ladder","smooth"]},
+    {w:"Weather forecast", d:"hard", f:["predict","rain","news","tomorrow","meteorologist"]},
+    {w:"Seesaw", d:"easy", f:["up","down","playground","balance","two"]},
+    {w:"Meteorologist", d:"hard", f:["weather","forecast","scientist","predict","storms"]},
+    {w:"Sandbox", d:"easy", f:["sand","dig","toys","play","box"]},
+    {w:"Geologist", d:"hard", f:["rocks","scientist","earth","study","minerals"]},
+    {w:"Astronomer", d:"hard", f:["stars","scientist","space","telescope","study"]},
+    {w:"Sprinkler", d:"easy", f:["water","yard","spin","grass","summer"]},
+    {w:"Biologist", d:"hard", f:["life","scientist","living","study","cells"]},
+    {w:"Truck", d:"easy", f:["wheels","big","drive","cargo","road"]},
+    {w:"Chemist", d:"hard", f:["chemicals","scientist","reactions","lab","elements"]},
+    {w:"Taxi", d:"easy", f:["cab","ride","yellow","driver","fare"]},
+    {w:"Physicist", d:"hard", f:["forces","scientist","energy","motion","study"]},
+    {w:"Motorcycle", d:"easy", f:["ride","two","wheels","engine","helmet"]},
+    {w:"Archeologist", d:"hard", f:["dig","artifacts","ancient","past","ruins"]},
+    {w:"Scooter", d:"easy", f:["kick","wheels","ride","handlebars","sidewalk"]},
+    {w:"Paleontologist", d:"hard", f:["fossils","dinosaurs","scientist","bones","dig"]},
+    {w:"Botanist", d:"hard", f:["plants","scientist","flowers","study","leaves"]},
+    {w:"Skateboard", d:"easy", f:["wheels","ride","deck","trick","sidewalk"]},
+    {w:"Zoologist", d:"hard", f:["animals","scientist","study","behavior","species"]},
+    {w:"Tractor", d:"easy", f:["farm","big","wheels","field","farmer"]},
+    {w:"Ecologist", d:"hard", f:["environment","scientist","ecosystems","study","nature"]},
+    {w:"Fire truck", d:"easy", f:["red","ladder","hose","siren","firefighters"]},
+    {w:"Card catalog", d:"hard", f:["library","drawers","cards","find","books"]},
+    {w:"Ambulance", d:"easy", f:["siren","hospital","help","fast","white"]},
+    {w:"Cartographer", d:"hard", f:["maps","draw","make","geography","charts"]},
+    {w:"Navigator", d:"hard", f:["direction","course","ship","guide","compass"]},
+    {w:"Helicopter", d:"easy", f:["rotor","fly","blades","air","hover"]},
+    {w:"Interpreter", d:"hard", f:["language","speak","translate","meaning","words"]},
+    {w:"Rocket", d:"easy", f:["space","launch","fly","blast","fast"]},
+    {w:"Ambassador", d:"hard", f:["country","represent","diplomat","embassy","foreign"]},
+    {w:"Canoe", d:"easy", f:["paddle","boat","river","narrow","water"]},
+    {w:"Senator", d:"hard", f:["government","vote","congress","law","elected"]},
+    {w:"Ship", d:"easy", f:["ocean","big","sail","boat","captain"]},
+    {w:"Governor", d:"hard", f:["state","leader","elected","office","executive"]},
+    {w:"Van", d:"easy", f:["drive","seats","sliding","door","family"]},
+    {w:"City hall", d:"hard", f:["mayor","offices","town","government","building"]},
+    {w:"Citizen rights", d:"hard", f:["vote","freedom","laws","protect","country"]},
+    {w:"Submarine", d:"easy", f:["under","water","ocean","periscope","dive"]},
+    {w:"Jury", d:"hard", f:["court","decide","twelve","trial","verdict"]},
+    {w:"Ferry", d:"easy", f:["boat","cars","cross","water","ride"]},
+    {w:"Trial", d:"hard", f:["court","case","judge","lawyer","evidence"]},
+    {w:"Mom", d:"easy", f:["mother","parent","love","family","mama"]},
+    {w:"Evidence", d:"hard", f:["proof","clues","facts","court","show"]},
+    {w:"Dad", d:"easy", f:["father","parent","love","family","papa"]},
+    {w:"Witness", d:"hard", f:["testify","court","tell","stand","oath"]},
+    {w:"Lawyer", d:"hard", f:["court","law","client","argue","attorney"]},
+    {w:"Baby", d:"easy", f:["cry","small","diaper","infant","bottle"]},
+    {w:"Bailiff", d:"hard", f:["court","order","officer","judge","quiet"]},
+    {w:"Brother", d:"easy", f:["boy","sibling","family","older","younger"]},
+    {w:"Courtroom", d:"hard", f:["trial","judge","benches","law","room"]},
+    {w:"Sister", d:"easy", f:["girl","sibling","family","older","younger"]},
+    {w:"Gavel", d:"hard", f:["judge","bang","wood","hammer","order"]},
+    {w:"Grandma", d:"easy", f:["grandmother","cookies","family","older","nana"]},
+    {w:"Ballot", d:"hard", f:["vote","paper","choice","election","mark"]},
+    {w:"Grandpa", d:"easy", f:["grandfather","family","older","papa","stories"]},
+    {w:"Election", d:"hard", f:["vote","choose","candidates","day","democracy"]},
+    {w:"Democracy", d:"hard", f:["vote","people","government","rule","citizens"]},
+    {w:"Aunt", d:"easy", f:["sister","mom","family","relative","uncle"]},
+    {w:"Monarchy", d:"hard", f:["king","queen","rule","crown","royal"]},
+    {w:"Uncle", d:"easy", f:["brother","dad","family","relative","aunt"]},
+    {w:"Constitutional", d:"hard", f:["laws","document","government","rules","rights"]},
+    {w:"Cousin", d:"easy", f:["family","relative","aunt","uncle","play"]},
+    {w:"Amendment", d:"hard", f:["change","constitution","add","law","revise"]},
+    {w:"Friend", d:"easy", f:["play","pal","together","kind","buddy"]},
+    {w:"Bill of rights", d:"hard", f:["freedoms","constitution","first","amendments","protect"]},
+    {w:"Declaration", d:"hard", f:["announce","independence","document","statement","proclaim"]},
+    {w:"Neighbor", d:"easy", f:["next","door","house","lives","nearby"]},
+    {w:"Colony settlement", d:"hard", f:["settlers","new","found","group","start"]},
+    {w:"Walk", d:"easy", f:["feet","stroll","slow","path","legs"]},
+    {w:"Pioneer trail", d:"hard", f:["west","wagon","path","settlers","oregon"]},
+    {w:"Hop", d:"easy", f:["one","foot","jump","bunny","bounce"]},
+    {w:"Covered wagon", d:"hard", f:["canvas","wheels","pioneer","travel","horses"]},
+    {w:"Kick", d:"easy", f:["foot","ball","soccer","boot","leg"]},
+    {w:"Log cabin", d:"hard", f:["wood","pioneer","home","logs","notch"]},
+    {w:"Spinning wheel", d:"hard", f:["yarn","spin","wool","thread","wheel"]},
+    {w:"Throw", d:"easy", f:["toss","ball","arm","catch","pitch"]},
+    {w:"Quill", d:"hard", f:["feather","ink","write","pen","dip"]},
+    {w:"Catch", d:"easy", f:["hands","ball","grab","mitt","throw"]},
+    {w:"Parchment", d:"hard", f:["write","skin","old","paper","scroll"]},
+    {w:"Sit", d:"easy", f:["chair","down","bottom","rest","seat"]},
+    {w:"Scroll", d:"hard", f:["roll","paper","ancient","write","unroll"]},
+    {w:"Stand", d:"easy", f:["feet","up","tall","legs","rise"]},
+    {w:"Hieroglyph", d:"hard", f:["egypt","symbols","picture","writing","carve"]},
+    {w:"Eat", d:"easy", f:["food","mouth","chew","hungry","bite"]},
+    {w:"Rosetta stone", d:"hard", f:["translate","hieroglyphs","key","egypt","languages"]},
+    {w:"Mummy", d:"hard", f:["egypt","wrap","preserved","pharaoh","bandages"]},
+    {w:"Drink", d:"easy", f:["sip","cup","thirsty","swallow","liquid"]},
+    {w:"Pharaoh", d:"hard", f:["egypt","king","ruler","ancient","crown"]},
+    {w:"Cry", d:"easy", f:["tears","sad","eyes","sob","weep"]},
+    {w:"Sphinx", d:"hard", f:["egypt","lion","human","statue","riddle"]},
+    {w:"Laugh", d:"easy", f:["funny","giggle","ha","smile","joke"]},
+    {w:"Obelisk", d:"hard", f:["egypt","tall","stone","pillar","needle"]},
+    {w:"Smile", d:"easy", f:["happy","mouth","teeth","grin","face"]},
+    {w:"Colosseum", d:"hard", f:["rome","arena","gladiators","ancient","stadium"]},
+    {w:"Aqueduct", d:"hard", f:["rome","water","bridge","channel","carry"]},
+    {w:"Hug", d:"easy", f:["arms","squeeze","love","hold","tight"]},
+    {w:"Gladiator", d:"hard", f:["rome","fighter","arena","sword","combat"]},
+    {w:"Wave", d:"easy", f:["hand","hello","bye","fingers","gesture"]},
+    {w:"Toga", d:"hard", f:["rome","robe","wear","cloth","drape"]},
+    {w:"Push", d:"easy", f:["away","shove","force","door","forward"]},
+    {w:"Chariot", d:"hard", f:["rome","horses","wheels","race","driver"]},
+    {w:"Pull", d:"easy", f:["toward","tug","yank","wagon","rope"]},
+    {w:"Mosaic", d:"hard", f:["tiles","picture","small","art","roman"]},
+    {w:"Wash", d:"easy", f:["soap","water","clean","hands","rinse"]},
+    {w:"Fresco", d:"hard", f:["paint","wall","plaster","wet","art"]},
+    {w:"Cathedral", d:"hard", f:["church","large","gothic","worship","spire"]},
+    {w:"Brush", d:"easy", f:["hair","teeth","strokes","comb","bristles"]},
+    {w:"Stained glass", d:"hard", f:["window","colors","church","light","pictures"]},
+    {w:"Pour", d:"easy", f:["liquid","cup","spill","tilt","flow"]},
+    {w:"Bell tower", d:"hard", f:["bells","church","tall","ring","clock"]},
+    {w:"Dig", d:"easy", f:["hole","shovel","dirt","ground","scoop"]},
+    {w:"Drawbridge", d:"hard", f:["castle","moat","raise","entrance","chains"]},
+    {w:"Crawl", d:"easy", f:["hands","knees","baby","floor","creep"]},
+    {w:"Moat", d:"hard", f:["castle","water","around","ditch","protect"]},
+    {w:"Portcullis", d:"hard", f:["castle","gate","iron","drop","entrance"]},
+    {w:"Roll", d:"easy", f:["turn","ball","over","round","spin"]},
+    {w:"Turret", d:"hard", f:["castle","tower","round","small","lookout"]},
+    {w:"Spin", d:"easy", f:["turn","around","twirl","dizzy","rotate"]},
+    {w:"Battlement", d:"hard", f:["castle","wall","notch","defend","top"]},
+    {w:"Climb", d:"easy", f:["up","ladder","tree","hands","ascend"]},
+    {w:"Armor", d:"hard", f:["knight","metal","protect","suit","wear"]},
+    {w:"Ride", d:"easy", f:["sit","bike","horse","go","travel"]},
+    {w:"Shield", d:"hard", f:["protect","knight","hold","block","crest"]},
+    {w:"Open", d:"easy", f:["door","unlatch","ajar","unlock","start"]},
+    {w:"Sword", d:"hard", f:["blade","knight","weapon","sharp","hilt"]},
+    {w:"Lance", d:"hard", f:["knight","long","pole","joust","charge"]},
+    {w:"Close", d:"easy", f:["shut","door","latch","end","seal"]},
+    {w:"Joust", d:"hard", f:["knights","lance","tournament","horses","charge"]},
+    {w:"Mix", d:"easy", f:["stir","together","bowl","blend","combine"]},
+    {w:"Tournament", d:"hard", f:["knights","contest","joust","medieval","games"]},
+    {w:"Plant", d:"easy", f:["seed","soil","grow","garden","put"]},
+    {w:"Squire", d:"hard", f:["knight","helper","young","train","serve"]},
+    {w:"Watering can", d:"easy", f:["pour","plants","sprinkle","spout","hose"]},
+    {w:"Page boy", d:"hard", f:["castle","young","train","serve","squire"]},
+    {w:"Banquet", d:"hard", f:["feast","castle","meal","guests","table"]},
+    {w:"Tree", d:"easy", f:["trunk","leaves","branches","tall","wood"]},
+    {w:"Tapestry", d:"hard", f:["wall","woven","picture","hang","cloth"]},
+    {w:"Flower", d:"easy", f:["petals","bloom","stem","pretty","garden"]},
+    {w:"Dip pen", d:"hard", f:["ink","nib","write","old","well"]},
+    {w:"Grass", d:"easy", f:["green","lawn","yard","blades","mow"]},
+    {w:"Inkwell", d:"hard", f:["ink","pot","dip","pen","desk"]},
+    {w:"Leaf", d:"easy", f:["tree","green","fall","stem","plant"]},
+    {w:"Abacus", d:"hard", f:["beads","count","calculate","frame","math"]},
+    {w:"Rock", d:"easy", f:["stone","hard","ground","throw","heavy"]},
+    {w:"Sundial", d:"hard", f:["shadow","time","sun","tell","dial"]},
+    {w:"Hourglass", d:"hard", f:["sand","time","glass","flow","minutes"]},
+    {w:"Cloud", d:"easy", f:["sky","white","fluffy","rain","float"]},
+    {w:"Compass rose", d:"hard", f:["map","directions","north","star","points"]},
+    {w:"Wind", d:"easy", f:["blow","air","breeze","gust","outside"]},
+    {w:"Legend map", d:"hard", f:["key","symbols","map","explain","box"]},
+    {w:"Thunder", d:"easy", f:["loud","storm","boom","lightning","sky"]},
+    {w:"Scale bar", d:"hard", f:["map","distance","measure","line","ratio"]},
+    {w:"Rainbow", d:"easy", f:["colors","arc","sky","rain","sun"]},
+    {w:"Grid map", d:"hard", f:["lines","squares","locate","coordinates","map"]},
+    {w:"Coordinate", d:"hard", f:["location","grid","point","pair","map"]},
+    {w:"Stick", d:"easy", f:["wood","branch","thin","pick","twig"]},
+    {w:"Cardinal direction", d:"hard", f:["north","south","east","west","compass"]},
+    {w:"Seed", d:"easy", f:["plant","grow","tiny","soil","sprout"]},
+    {w:"Intermediate direction", d:"hard", f:["northeast","between","southeast","compass","points"]},
+    {w:"Pinecone", d:"easy", f:["tree","scales","brown","fall","pine"]},
+    {w:"Political map", d:"hard", f:["borders","countries","cities","capitals","lines"]},
+    {w:"Branch", d:"easy", f:["tree","limb","stick","leaves","arm"]},
+    {w:"Physical map", d:"hard", f:["landforms","mountains","rivers","elevation","colors"]},
+    {w:"Bush", d:"easy", f:["shrub","leaves","yard","plant","hedge"]},
+    {w:"Elevation", d:"hard", f:["height","above","sea","level","altitude"]},
+    {w:"Sea level", d:"hard", f:["ocean","height","zero","base","elevation"]},
+    {w:"Puddle", d:"easy", f:["rain","water","splash","ground","small"]},
+    {w:"Altitude", d:"hard", f:["height","above","sea","high","elevation"]},
+    {w:"Hill", d:"easy", f:["slope","up","small","climb","grass"]},
+    {w:"Summit", d:"hard", f:["top","mountain","peak","highest","climb"]},
+    {w:"Cave", d:"easy", f:["dark","rock","hole","bats","underground"]},
+    {w:"Ridge", d:"hard", f:["mountain","long","top","crest","line"]},
+    {w:"Nest", d:"easy", f:["birds","eggs","twigs","tree","home"]},
+    {w:"Foothill", d:"hard", f:["mountain","base","low","hills","bottom"]},
+    {w:"Timberline", d:"hard", f:["trees","stop","mountain","high","grow"]},
+    {w:"Mud", d:"easy", f:["wet","dirt","sticky","brown","puddle"]},
+    {w:"Avalanche", d:"hard", f:["snow","slide","mountain","rush","danger"]},
+    {w:"Sand", d:"easy", f:["beach","grains","castle","box","tan"]},
+    {w:"Blizzard", d:"hard", f:["snow","wind","storm","whiteout","cold"]},
+    {w:"Notebook", d:"easy", f:["write","pages","school","paper","spiral"]},
+    {w:"Drought", d:"hard", f:["dry","no","rain","water","shortage"]},
+    {w:"Marker", d:"easy", f:["draw","color","cap","thick","write"]},
+    {w:"Flood", d:"hard", f:["water","overflow","river","too","much"]},
+    {w:"Eraser", d:"easy", f:["pencil","rub","mistake","pink","remove"]},
+    {w:"Monsoon", d:"hard", f:["season","rain","heavy","wind","wet"]},
+    {w:"Humidity", d:"hard", f:["moisture","air","sticky","damp","wet"]},
+    {w:"Pen", d:"easy", f:["write","ink","cap","ballpoint","paper"]},
+    {w:"Dew", d:"hard", f:["morning","drops","grass","condense","wet"]},
+    {w:"Paper", d:"easy", f:["write","white","sheet","fold","draw"]},
+    {w:"Frost", d:"hard", f:["freeze","white","morning","ice","crystals"]},
+    {w:"Folder", d:"easy", f:["papers","school","hold","file","tab"]},
+    {w:"Hail", d:"hard", f:["ice","balls","storm","fall","hard"]},
+    {w:"Tape", d:"easy", f:["sticky","roll","clear","stick","scotch"]},
+    {w:"Sleet", d:"hard", f:["ice","rain","pellets","winter","mix"]},
+    {w:"Drizzle", d:"hard", f:["light","rain","mist","fine","sprinkle"]},
+    {w:"Desk", d:"easy", f:["school","sit","write","top","drawer"]},
+    {w:"Downpour", d:"hard", f:["heavy","rain","pour","soaking","lots"]},
+    {w:"Chalkboard", d:"easy", f:["school","write","chalk","black","erase"]},
+    {w:"Breeze", d:"hard", f:["gentle","wind","light","air","soft"]},
+    {w:"Locker", d:"easy", f:["school","store","combination","hallway","metal"]},
+    {w:"Gale", d:"hard", f:["strong","wind","storm","powerful","blow"]},
+    {w:"Bell", d:"easy", f:["ring","school","sound","ding","end"]},
+    {w:"Tsunami", d:"hard", f:["wave","ocean","huge","earthquake","flood"]},
+    {w:"Homework", d:"easy", f:["school","assignment","home","practice","worksheet"]},
+    {w:"Aftershock", d:"hard", f:["earthquake","later","shake","follow","tremor"]},
+    {w:"Fault line", d:"hard", f:["crack","earth","earthquake","plates","break"]},
+    {w:"Teacher", d:"easy", f:["school","class","teach","learn","instructor"]},
+    {w:"Tectonic plate", d:"hard", f:["earth","crust","move","pieces","float"]},
+    {w:"Student", d:"easy", f:["school","learn","pupil","class","kid"]},
+    {w:"Magma", d:"hard", f:["melted","rock","underground","volcano","hot"]},
+    {w:"Lunch", d:"easy", f:["noon","eat","school","meal","midday"]},
+    {w:"Ash cloud", d:"hard", f:["volcano","dust","sky","erupt","gray"]},
+    {w:"Hammer", d:"easy", f:["nail","hit","tool","pound","claw"]},
+    {w:"Pumice", d:"hard", f:["volcano","rock","light","holes","float"]},
+    {w:"Obsidian", d:"hard", f:["volcano","glass","black","sharp","rock"]},
+    {w:"Saw", d:"easy", f:["cut","wood","teeth","tool","blade"]},
+    {w:"Granite", d:"hard", f:["rock","speckled","hard","counter","igneous"]},
+    {w:"Wrench", d:"easy", f:["turn","bolt","tool","tighten","nut"]},
+    {w:"Sandstone", d:"hard", f:["rock","layers","sand","pressed","tan"]},
+    {w:"Screwdriver", d:"easy", f:["screw","turn","tool","phillips","twist"]},
+    {w:"Limestone", d:"hard", f:["rock","caves","shells","chalky","sedimentary"]},
+    {w:"Paintbrush", d:"easy", f:["paint","bristles","art","stroke","handle"]},
+    {w:"Marble stone", d:"hard", f:["rock","smooth","metamorphic","statue","polish"]},
+    {w:"Nail", d:"easy", f:["hammer","metal","wood","point","pound"]},
+    {w:"Slate", d:"hard", f:["rock","flat","layers","roof","chalkboard"]},
+    {w:"Quartz", d:"hard", f:["crystal","mineral","hard","clear","common"]},
+    {w:"Watch", d:"easy", f:["wrist","time","strap","tick","wear"]},
+    {w:"Diamond", d:"hard", f:["gem","hard","sparkle","carbon","ring"]},
+    {w:"Comb", d:"easy", f:["hair","teeth","brush","untangle","style"]},
+    {w:"Ruby", d:"hard", f:["gem","red","precious","stone","jewelry"]},
+    {w:"Toothpaste", d:"easy", f:["brush","teeth","mint","tube","fluoride"]},
+    {w:"Emerald", d:"hard", f:["gem","green","precious","stone","jewelry"]},
+    {w:"Shampoo", d:"easy", f:["hair","wash","bubbles","bottle","lather"]},
+    {w:"Sapphire", d:"hard", f:["gem","blue","precious","stone","jewelry"]},
+    {w:"Amber", d:"hard", f:["fossil","resin","tree","golden","insect"]},
+    {w:"Tissue", d:"easy", f:["nose","blow","soft","box","sneeze"]},
+    {w:"Petrified wood", d:"hard", f:["fossil","stone","tree","turned","rock"]},
+    {w:"Bandage", d:"easy", f:["cut","boo","stick","cover","ouch"]},
+    {w:"Ammonite", d:"hard", f:["fossil","spiral","shell","ancient","sea"]},
+    {w:"Glasses", d:"easy", f:["eyes","see","lenses","wear","frames"]},
+    {w:"Trilobite", d:"hard", f:["fossil","ancient","sea","bug","extinct"]},
+    {w:"Necklace", d:"easy", f:["neck","jewelry","beads","chain","wear"]},
+    {w:"Stegosaurus", d:"hard", f:["dinosaur","plates","spikes","tail","herbivore"]},
+    {w:"Flag", d:"easy", f:["pole","wave","country","cloth","stars"]},
+    {w:"Triceratops", d:"hard", f:["dinosaur","horns","frill","three","herbivore"]},
+    {w:"Tyrannosaurus", d:"hard", f:["dinosaur","rex","teeth","predator","huge"]},
+    {w:"Present", d:"easy", f:["gift","wrap","bow","birthday","give"]},
+    {w:"Pterodactyl", d:"hard", f:["dinosaur","fly","wings","reptile","sky"]},
+    {w:"Party", d:"easy", f:["birthday","friends","cake","fun","celebrate"]},
+    {w:"Brontosaurus", d:"hard", f:["dinosaur","long","neck","huge","herbivore"]},
+    {w:"Mailbox flag", d:"easy", f:["up","mail","letter","box","signal"]},
+    {w:"Velociraptor", d:"hard", f:["dinosaur","fast","claws","small","pack"]},
+    {w:"Doorknob", d:"easy", f:["turn","door","open","round","handle"]},
+    {w:"Ankylosaurus", d:"hard", f:["dinosaur","armor","club","tail","tank"]},
+    {w:"Plesiosaur", d:"hard", f:["dinosaur","sea","neck","long","swim"]},
+    {w:"Pillowcase", d:"easy", f:["pillow","cover","bed","slip","wash"]},
+    {w:"Ichthyosaur", d:"hard", f:["dinosaur","sea","fish","shaped","swim"]},
+    {w:"Nightlight", d:"easy", f:["glow","dark","plug","sleep","dim"]},
+    {w:"Mammoth", d:"hard", f:["elephant","woolly","tusks","ice","extinct"]},
+    {w:"Lunch tray", d:"easy", f:["school","carry","food","cafeteria","plastic"]},
+    {w:"Saber tooth", d:"hard", f:["cat","fangs","long","ice","extinct"]},
+    {w:"Crayon box", d:"easy", f:["colors","school","wax","pack","draw"]},
+    {w:"Dodo", d:"hard", f:["bird","extinct","flightless","island","gone"]}
   ];
 
   var SETTINGS_KEY = "dont-say-it";
@@ -320,7 +1137,6 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
     difficulty: "all",
     deck: [],
     cursor: 0,
-    pass: 1,
     endsAt: 0,
     timerId: 0,
     turnLog: [],
@@ -348,16 +1164,8 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
     return name.slice(0, 24);
   }
 
-  function shuffle(list) {
-    var a = list.slice();
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var tmp = a[i];
-      a[i] = a[j];
-      a[j] = tmp;
-    }
-    return a;
-  }
+  var PLACE_KEY = "dont-say-it-progress";
+  var POSTPONE_BY = 100;
 
   function filteredDeck() {
     return DECK.filter(function (card) {
@@ -367,11 +1175,115 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
     });
   }
 
+  function progressKey() {
+    if (state.difficulty === "easy" || state.difficulty === "hard") return state.difficulty;
+    return "all";
+  }
+
+  function readProgress() {
+    var blank = {all: null, easy: null, hard: null};
+    try {
+      var saved = JSON.parse(localStorage.getItem(PLACE_KEY) || "null");
+      if (!saved || typeof saved !== "object") return blank;
+      ["all", "easy", "hard"].forEach(function (key) {
+        var row = saved[key];
+        if (!row || typeof row !== "object") return;
+        var cursor = parseInt(row.cursor, 10);
+        var order = Array.isArray(row.order) ? row.order.filter(function (word) {
+          return typeof word === "string" && word;
+        }) : null;
+        blank[key] = {
+          cursor: isNaN(cursor) || cursor < 0 ? 0 : cursor,
+          order: order && order.length ? order : null
+        };
+      });
+    } catch (err) {}
+    return blank;
+  }
+
+  function cardsFromOrder(base, order) {
+    if (!order) return base.slice();
+    var byWord = {};
+    for (var i = 0; i < base.length; i++) byWord[base[i].w.toLowerCase()] = base[i];
+    var cards = [];
+    var used = {};
+    for (var j = 0; j < order.length; j++) {
+      var card = byWord[String(order[j]).toLowerCase()];
+      if (!card || used[card.w.toLowerCase()]) continue;
+      cards.push(card);
+      used[card.w.toLowerCase()] = true;
+    }
+    for (var k = 0; k < base.length; k++) {
+      if (!used[base[k].w.toLowerCase()]) cards.push(base[k]);
+    }
+    return cards;
+  }
+
+  function previewProgress() {
+    var base = filteredDeck();
+    var row = readProgress()[progressKey()];
+    var cards = cardsFromOrder(base, row && row.order);
+    var cursor = row && typeof row.cursor === "number" ? row.cursor : 0;
+    if (cursor < 0) cursor = 0;
+    if (cursor > cards.length) cursor = cards.length;
+    return {total: cards.length, cursor: cursor};
+  }
+
+  function loadProgressIntoState() {
+    var info = previewProgress();
+    var base = filteredDeck();
+    var row = readProgress()[progressKey()];
+    state.deck = cardsFromOrder(base, row && row.order);
+    state.cursor = info.cursor;
+  }
+
+  function saveProgress() {
+    var all = readProgress();
+    all[progressKey()] = {
+      cursor: state.cursor,
+      order: state.deck.map(function (card) { return card.w; })
+    };
+    try {
+      localStorage.setItem(PLACE_KEY, JSON.stringify(all));
+    } catch (err) {}
+  }
+
   function countLine() {
-    var n = filteredDeck().length;
-    if (state.difficulty === "easy") return n + " easier cards, shuffled";
-    if (state.difficulty === "hard") return n + " harder cards, shuffled";
-    return n + " cards, shuffled";
+    var info = previewProgress();
+    var n = info.total;
+    var label = "cards";
+    if (state.difficulty === "easy") label = "easier cards";
+    if (state.difficulty === "hard") label = "harder cards";
+    if (!n) return "No cards";
+    if (info.cursor >= n) return n + " " + label + ". This deck is finished.";
+    return n + " " + label + ". Next up is card " + (info.cursor + 1) + ".";
+  }
+
+  function counterText() {
+    var total = state.deck.length;
+    var n = state.cursor + 1;
+    if (n > total) n = total;
+    if (n < 1) n = 1;
+    return "Card " + n + " of " + total;
+  }
+
+  function postponeCurrentCard() {
+    var index = state.cursor;
+    if (index < 0 || index >= state.deck.length) return;
+    var card = state.deck[index];
+    var next = state.deck[index + 1] || null;
+    var leftAfter = state.deck.length - index - 1;
+    state.deck.splice(index, 1);
+    if (leftAfter < POSTPONE_BY) {
+      state.deck.push(card);
+    } else {
+      var insertAt = index + POSTPONE_BY;
+      if (insertAt > state.deck.length) insertAt = state.deck.length;
+      state.deck.splice(insertAt, 0, card);
+    }
+    if (!next) state.cursor = state.deck.length;
+    else state.cursor = index;
+    saveProgress();
   }
 
   function formatTime(total) {
@@ -478,28 +1390,24 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
 
   function advance() {
     state.cursor += 1;
-    if (state.cursor < state.deck.length) return;
-    var lastWord = state.deck.length ? state.deck[state.deck.length - 1].w : "";
-    state.deck = shuffle(filteredDeck());
-    if (state.deck.length > 1 && state.deck[0].w === lastWord) {
-      var tmp = state.deck[0];
-      state.deck[0] = state.deck[1];
-      state.deck[1] = tmp;
+    saveProgress();
+    if (state.cursor >= state.deck.length) {
+      stopTimer();
+      state.screen = "deckend";
     }
-    state.cursor = 0;
-    state.pass += 1;
   }
 
   function endTurn(reason) {
     if (state.screen !== "play") return;
     stopTimer();
-    state.screen = "summary";
+    postponeCurrentCard();
     state.lastReason = reason;
     state.played += 1;
     if (reason === "time") {
       playBuzz();
       haptic([80, 40, 80, 40, 140]);
     }
+    state.screen = state.cursor >= state.deck.length ? "deckend" : "summary";
     render();
   }
 
@@ -538,23 +1446,26 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
     if (state.teams[0].toLowerCase() === state.teams[1].toLowerCase()) {
       state.teams[1] = cleanName(state.teams[1] + " 2", "Team 2");
     }
-    var cards = filteredDeck();
-    if (!cards.length) return;
     saveSettings();
+    loadProgressIntoState();
+    if (!state.deck.length) return;
     state.scores = [0, 0];
     state.turn = 0;
     state.round = 1;
     state.played = 0;
-    state.pass = 1;
-    state.cursor = 0;
-    state.deck = shuffle(cards);
     state.turnLog = [];
     state.lastReason = "";
-    state.screen = "handoff";
+    state.screen = state.cursor >= state.deck.length ? "deckend" : "handoff";
+    saveProgress();
     render();
   }
 
   function startTurn() {
+    if (state.cursor >= state.deck.length) {
+      state.screen = "deckend";
+      render();
+      return;
+    }
     ensureAudio();
     stopTimer();
     state.turnLog = [];
@@ -574,15 +1485,22 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
   }
 
   function playAgain() {
+    loadProgressIntoState();
     state.scores = [0, 0];
     state.turn = 0;
     state.round = 1;
     state.played = 0;
-    state.pass = 1;
-    state.cursor = 0;
-    state.deck = shuffle(filteredDeck());
     state.turnLog = [];
-    state.screen = "handoff";
+    state.screen = state.cursor >= state.deck.length ? "deckend" : "handoff";
+    render();
+  }
+
+  function startOver() {
+    if (!window.confirm("Start over at card 1?")) return;
+    if (!state.deck.length) loadProgressIntoState();
+    state.cursor = 0;
+    saveProgress();
+    if (state.screen === "deckend") state.screen = "handoff";
     render();
   }
 
@@ -633,6 +1551,7 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
         choice("diff", "hard", "Harder", state.difficulty === "hard") +
       '</div><p class="quiet" id="count">' + esc(countLine()) + "</p></div>" +
       '<button type="button" class="primary" id="start">Start the game</button>' +
+      '<button type="button" class="restart" id="restart">Start over at card 1</button>' +
     "</div>";
   }
 
@@ -642,8 +1561,10 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
       "<h1>" + esc(state.teams[state.turn]) + ", you\u2019re up</h1>" +
       '<p class="lead">Pass the screen to the clue-giver. Guessers, look away until the clock starts.</p>' +
       scoreboardHTML(state.turn) +
+      '<p class="deckline">' + counterText() + "</p>" +
       '<button type="button" class="primary" id="go">Start the clock</button>' +
       '<button type="button" class="text" id="quit">' + (state.played ? "End game" : "Back") + "</button>" +
+      '<button type="button" class="restart" id="restart">Start over at card 1</button>' +
     "</div>";
   }
 
@@ -653,7 +1574,6 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
     var forbid = "";
     for (var i = 0; i < card.f.length; i++) forbid += "<li>" + esc(card.f[i]) + "</li>";
     var penalty = state.buzzPenalty ? "\u22121" : "0";
-    var mix = state.pass > 1 ? " · shuffle " + state.pass : "";
     return '<div class="stage playing">' +
       '<div class="bar">' +
         '<p class="time"><span class="sr">Time left </span><span id="time">' + formatTime(state.seconds) + "</span></p>" +
@@ -665,13 +1585,14 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
         '<p class="forbid-label">Don\u2019t say</p>' +
         '<ul class="forbid">' + forbid + "</ul>" +
       "</div>" +
-      '<p class="deckline">Card ' + (state.cursor + 1) + " of " + state.deck.length + mix + "</p>" +
+      '<p class="deckline">' + counterText() + "</p>" +
       '<div class="actions">' +
         '<button type="button" class="act correct" id="correct"><b>Correct</b><small>+1</small></button>' +
         '<button type="button" class="act skip" id="skip"><b>Skip</b><small>Pass</small></button>' +
         '<button type="button" class="act buzz" id="buzz"><b>Buzz</b><small>' + penalty + "</small></button>" +
       "</div>" +
       '<button type="button" class="text" id="end">End turn</button>' +
+      '<button type="button" class="restart" id="restart">Start over at card 1</button>' +
     "</div>";
   }
 
@@ -719,6 +1640,18 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
     "</div>";
   }
 
+  function deckEndHTML() {
+    var total = state.deck.length;
+    return '<div class="stage mid">' +
+      '<p class="kicker">End of the deck</p>' +
+      "<h1>That's every card</h1>" +
+      '<p class="lead">You finished card ' + total + " of " + total + ". The deck stops here. Nothing repeats until you start over.</p>" +
+      scoreboardHTML(state.turn) +
+      '<button type="button" class="primary" id="restart">Start over at card 1</button>' +
+      '<button type="button" class="text" id="finish">' + (state.played ? "End game" : "Back") + "</button>" +
+    "</div>";
+  }
+
   function render() {
     var root = document.getElementById("app");
     var html = "";
@@ -726,6 +1659,7 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
     else if (state.screen === "handoff") html = handoffHTML();
     else if (state.screen === "play") html = playHTML();
     else if (state.screen === "summary") html = summaryHTML();
+    else if (state.screen === "deckend") html = deckEndHTML();
     else html = finalHTML();
     root.innerHTML = html;
     if (prevScreen !== state.screen) window.scrollTo(0, 0);
@@ -772,6 +1706,7 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
         });
       }
       document.getElementById("start").addEventListener("click", startGame);
+      document.getElementById("restart").addEventListener("click", startOver);
       return;
     }
     if (state.screen === "handoff") {
@@ -780,6 +1715,7 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
         state.screen = state.played ? "final" : "setup";
         render();
       });
+      document.getElementById("restart").addEventListener("click", startOver);
       return;
     }
     if (state.screen === "play") {
@@ -787,6 +1723,15 @@ p.home a:hover,p.home a:focus-visible{text-decoration:underline}
       document.getElementById("skip").addEventListener("click", function () { scoreCard("skip"); });
       document.getElementById("buzz").addEventListener("click", function () { scoreCard("buzz"); });
       document.getElementById("end").addEventListener("click", function () { endTurn("end"); });
+      document.getElementById("restart").addEventListener("click", startOver);
+      return;
+    }
+    if (state.screen === "deckend") {
+      document.getElementById("restart").addEventListener("click", startOver);
+      document.getElementById("finish").addEventListener("click", function () {
+        state.screen = state.played ? "final" : "setup";
+        render();
+      });
       return;
     }
     if (state.screen === "summary") {
