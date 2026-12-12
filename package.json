@@ -1,0 +1,8 @@
+{
+  "name": "floatingshores",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test driver-log/lib.test.mjs"
+  }
+}

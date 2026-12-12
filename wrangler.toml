@@ -1,0 +1,9 @@
+# Local development only. This file intentionally has no pages_build_output_dir,
+# so git deploys keep using the Cloudflare dashboard bindings instead of this file.
+name = "floatingshores"
+compatibility_date = "2026-12-12"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "floatingshores-driver-log"
+database_id = "be6e63c8-89eb-4a09-82b6-f6cd440fe16f"

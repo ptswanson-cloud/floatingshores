@@ -1,0 +1,14 @@
+{
+  "name": "Driver Log",
+  "short_name": "Driver Log",
+  "description": "Supervised teen driving log for Iowa's graduated license.",
+  "start_url": "/driver-log/",
+  "scope": "/driver-log/",
+  "display": "standalone",
+  "background_color": "#F5F3EE",
+  "theme_color": "#2F6B6B",
+  "icons": [
+    { "src": "/driver-log/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/driver-log/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
