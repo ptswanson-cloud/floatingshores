@@ -543,17 +543,20 @@ function readDriveForm(form, base) {
 async function saveDriver(form, existing) {
   const data = new FormData(form);
   const now = new Date().toISOString();
+  // The form only asks for a name. A new driver starts on the instruction permit,
+  // which tracks the intermediate-license goal (20 hours, 2 at night). Editing a
+  // driver keeps whatever profile details and stage are already stored.
   const driver = {
     id: existing?.id || crypto.randomUUID(),
     name: String(data.get("name") || ""),
-    birth_date: String(data.get("birth_date") || ""),
-    permit_date: String(data.get("permit_date") || ""),
-    intermediate_date: String(data.get("intermediate_date") || ""),
-    school_license_date: String(data.get("school_license_date") || ""),
-    stage: String(data.get("stage") || "permit"),
-    driver_ed: data.get("driver_ed") === "on" ? 1 : 0,
-    parent_taught: data.get("parent_taught") === "on" ? 1 : 0,
-    clean_since: String(data.get("clean_since") || ""),
+    birth_date: existing?.birth_date || "",
+    permit_date: existing?.permit_date || "",
+    intermediate_date: existing?.intermediate_date || "",
+    school_license_date: existing?.school_license_date || "",
+    stage: existing?.stage || "permit",
+    driver_ed: existing?.driver_ed ? 1 : 0,
+    parent_taught: existing?.parent_taught ? 1 : 0,
+    clean_since: existing?.clean_since || "",
     created_at: existing?.created_at || now,
     updated_at: now,
     deleted_at: "",
@@ -863,26 +866,11 @@ function driversHtml() {
 function driverFormHtml(id) {
   const driver = id ? state.drivers.find((d) => d.id === id && !d.deleted_at) : null;
   if (id && !driver) return `${topbar("Driver", "#/drivers")}<p>That driver isn't on this phone.</p>`;
-  const d = driver || { stage: "permit", driver_ed: 0, parent_taught: 0 };
+  const d = driver || {};
   return `${topbar(driver ? driver.name : "New driver", "#/drivers")}
     <form id="driver-form" class="card">
       <label>Name</label>
-      <input name="name" type="text" required maxlength="80" value="${esc(d.name || "")}">
-      <label>Birth date</label>
-      <input name="birth_date" type="date" value="${esc(d.birth_date || "")}">
-      <label>Instruction permit date</label>
-      <input name="permit_date" type="date" value="${esc(d.permit_date || "")}">
-      <label>License stage</label>
-      <select name="stage">${optionList(lib.STAGES, d.stage || "permit")}</select>
-      <label>School license date, if they have one</label>
-      <input name="school_license_date" type="date" value="${esc(d.school_license_date || "")}">
-      <label>Intermediate license date, if they have one</label>
-      <input name="intermediate_date" type="date" value="${esc(d.intermediate_date || "")}">
-      <label class="checkline"><input type="checkbox" name="driver_ed"${d.driver_ed ? " checked" : ""}> Driver education complete</label>
-      <label class="checkline"><input type="checkbox" name="parent_taught"${d.parent_taught ? " checked" : ""}> Parent-taught driver education (30 hours, 3 at night)</label>
-      <label>Clean record since</label>
-      <input name="clean_since" type="date" value="${esc(d.clean_since || "")}">
-      <p class="fine">Set this to the day the six-month or twelve-month clean-record clock started. A conviction, a crash, or a restriction violation means you pick a new date. The app cannot see the driving record.</p>
+      <input name="name" type="text" required maxlength="80" autocomplete="off" value="${esc(d.name || "")}">
       <p class="error" id="form-error"></p>
       <button class="big" type="submit">Save driver</button>
       ${driver ? `<button class="ghost" type="button" data-act="delete-driver" data-id="${driver.id}">Remove driver</button>` : ""}
