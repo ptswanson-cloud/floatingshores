@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
+<title>Tone Lab</title>
+<style>
+:root{
+  --paper:#F5F3EE;--card:#FFFFFF;--line:#DDD8CE;--line-strong:#C8C2B6;
+  --ink:#1D1B18;--ink-2:#5C574F;--accent:#2F6B6B;--on-accent:#FFFFFF;
+  --bar:#2F6B6B;--bar-dim:#C9D9D6
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#161616;--card:#202020;--line:#343230;--line-strong:#4A4742;
+    --ink:#ECE9E3;--ink-2:#A8A39A;--accent:#7FC4C4;--on-accent:#102222;
+    --bar:#7FC4C4;--bar-dim:#2A3C3C
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+html{color-scheme:light}
+@media (prefers-color-scheme:dark){html{color-scheme:dark}}
+body{
+  background:var(--paper);color:var(--ink);
+  font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{
+  min-height:100dvh;max-width:760px;margin:0 auto;
+  padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:8px;
+}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.home{color:var(--accent);text-decoration:none;font-size:.9rem;padding:10px 0;min-height:44px;display:inline-flex;align-items:center}
+.home:hover,.home:focus-visible{text-decoration:underline}
+h1{font:600 1.25rem/1.1 Georgia,"Times New Roman",serif;margin:0}
+.note{margin:0;color:var(--ink-2);font-size:.78rem}
+.playrow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.play{
+  min-width:92px;min-height:52px;border:0;border-radius:14px;
+  background:var(--accent);color:var(--on-accent);font-weight:700;font-size:1.05rem;
+  padding:10px 16px;
+}
+.play[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.sliders{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:74px 1fr 52px;gap:8px;align-items:center}
+.row label,.lbl{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap}
+.val{font-variant-numeric:tabular-nums;text-align:right;font-size:.9rem}
+input[type=range]{
+  width:100%;height:44px;margin:0;accent-color:var(--accent);
+  touch-action:none;
+}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chip{
+  min-height:44px;padding:6px 4px;border-radius:12px;border:1px solid var(--line);
+  background:var(--card);font-weight:650;font-size:.82rem;
+}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.panel h2{margin:0 0 6px;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.bars{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;height:118px;touch-action:none}
+.bar{
+  position:relative;border-radius:8px;background:var(--bar-dim);overflow:hidden;
+  touch-action:none;user-select:none;
+}
+.bar .fill{position:absolute;left:0;right:0;bottom:0;background:var(--bar)}
+.bar span{
+  position:absolute;left:0;right:0;bottom:4px;text-align:center;
+  font-size:.72rem;font-weight:700;color:var(--ink);pointer-events:none;
+}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.peak{display:grid;gap:4px}
+.peak .row{grid-template-columns:42px 1fr 48px}
+@media (max-width:520px){
+  .pair{grid-template-columns:1fr}
+  .peak .row{grid-template-columns:48px 1fr 52px}
+}
+@media (max-width:420px){
+  .chip{font-size:.74rem}
+  .bars{height:104px}
+  h1{font-size:1.15rem}
+}
+@media (min-width:700px){
+  .app{padding-top:16px;gap:10px}
+  .bars{height:132px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <a class="home" href="/">← Floating Shores</a>
+    <h1>Tone Lab</h1>
+  </div>
+  <p class="note">Simple model: stacked harmonics, two body peaks, and breath noise.</p>
+
+  <div class="playrow">
+    <button class="play" id="play" type="button" aria-pressed="false">Play</button>
+    <div class="sliders">
+      <div class="row">
+        <label for="pitch">Pitch</label>
+        <input id="pitch" type="range" min="48" max="84" step="1" value="69">
+        <span class="val" id="pitchVal">A4</span>
+      </div>
+      <div class="row">
+        <label for="volume">Volume</label>
+        <input id="volume" type="range" min="0" max="100" step="1" value="55">
+        <span class="val" id="volumeVal">55</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="chips" id="excitations" role="group" aria-label="Sound source">
+    <button class="chip" type="button" data-ex="free-reed" aria-pressed="true">Free reed</button>
+    <button class="chip" type="button" data-ex="lip-buzz" aria-pressed="false">Lip buzz</button>
+    <button class="chip" type="button" data-ex="air-jet" aria-pressed="false">Air jet</button>
+    <button class="chip" type="button" data-ex="cane-reed" aria-pressed="false">Cane reed</button>
+  </div>
+
+  <div class="panel">
+    <h2>Harmonics</h2>
+    <div class="bars" id="bars"></div>
+  </div>
+
+  <div class="sliders">
+    <div class="row">
+      <label for="rolloff">Roll-off</label>
+      <input id="rolloff" type="range" min="0" max="100" step="1" value="22">
+      <span class="val" id="rolloffVal">22</span>
+    </div>
+    <div class="row">
+      <label for="noise">Noise</label>
+      <input id="noise" type="range" min="0" max="100" step="1" value="7">
+      <span class="val" id="noiseVal">7</span>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div class="panel peak">
+      <h2>Peak 1</h2>
+      <div class="row">
+        <label for="p1f">Freq</label>
+        <input id="p1f" type="range" min="180" max="4800" step="10" value="1100">
+        <span class="val" id="p1fVal">1100</span>
+      </div>
+      <div class="row">
+        <label for="p1q">Q</label>
+        <input id="p1q" type="range" min="5" max="140" step="1" value="32">
+        <span class="val" id="p1qVal">3.2</span>
+      </div>
+    </div>
+    <div class="panel peak">
+      <h2>Peak 2</h2>
+      <div class="row">
+        <label for="p2f">Freq</label>
+        <input id="p2f" type="range" min="180" max="4800" step="10" value="2700">
+        <span class="val" id="p2fVal">2700</span>
+      </div>
+      <div class="row">
+        <label for="p2q">Q</label>
+        <input id="p2q" type="range" min="5" max="140" step="1" value="41">
+        <span class="val" id="p2qVal">4.1</span>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module">
+import {
+  HARMONIC_COUNT,
+  startingParams,
+  clampParams,
+  partialAmplitudes,
+  toneScale,
+  midiToHz,
+  hzToMidi,
+  noteName,
+  PEAK_LIMIT
+} from "./tone-lab.mjs";
+
+const els = {
+  play: document.getElementById("play"),
+  pitch: document.getElementById("pitch"),
+  pitchVal: document.getElementById("pitchVal"),
+  volume: document.getElementById("volume"),
+  volumeVal: document.getElementById("volumeVal"),
+  rolloff: document.getElementById("rolloff"),
+  rolloffVal: document.getElementById("rolloffVal"),
+  noise: document.getElementById("noise"),
+  noiseVal: document.getElementById("noiseVal"),
+  p1f: document.getElementById("p1f"),
+  p1fVal: document.getElementById("p1fVal"),
+  p1q: document.getElementById("p1q"),
+  p1qVal: document.getElementById("p1qVal"),
+  p2f: document.getElementById("p2f"),
+  p2fVal: document.getElementById("p2fVal"),
+  p2q: document.getElementById("p2q"),
+  p2qVal: document.getElementById("p2qVal"),
+  bars: document.getElementById("bars"),
+  chips: [...document.querySelectorAll(".chip")]
+};
+
+let params = startingParams("free-reed");
+let audio = null;
+let playing = false;
+
+function makeBars() {
+  els.bars.innerHTML = "";
+  for (let i = 0; i < HARMONIC_COUNT; i++) {
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.dataset.index = String(i);
+    bar.setAttribute("role", "slider");
+    bar.setAttribute("aria-label", "Harmonic " + (i + 1));
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "100");
+    bar.tabIndex = 0;
+    const fill = document.createElement("div");
+    fill.className = "fill";
+    const label = document.createElement("span");
+    label.textContent = String(i + 1);
+    bar.append(fill, label);
+    els.bars.append(bar);
+  }
+}
+
+function readUi() {
+  params = clampParams({
+    excitation: params.excitation,
+    pitch: midiToHz(Number(els.pitch.value)),
+    volume: Number(els.volume.value) / 100,
+    rolloff: Number(els.rolloff.value) / 100,
+    harmonics: params.harmonics,
+    peaks: [
+      { freq: Number(els.p1f.value), q: Number(els.p1q.value) / 10 },
+      { freq: Number(els.p2f.value), q: Number(els.p2q.value) / 10 }
+    ],
+    noise: Number(els.noise.value) / 100
+  });
+}
+
+function writeUi() {
+  els.pitch.value = String(Math.round(hzToMidi(params.pitch)));
+  els.volume.value = String(Math.round(params.volume * 100));
+  els.rolloff.value = String(Math.round(params.rolloff * 100));
+  els.noise.value = String(Math.round(params.noise * 100));
+  els.p1f.value = String(Math.round(params.peaks[0].freq));
+  els.p1q.value = String(Math.round(params.peaks[0].q * 10));
+  els.p2f.value = String(Math.round(params.peaks[1].freq));
+  els.p2q.value = String(Math.round(params.peaks[1].q * 10));
+  els.chips.forEach((chip) => {
+    chip.setAttribute("aria-pressed", chip.dataset.ex === params.excitation ? "true" : "false");
+  });
+  paint();
+}
+
+function paint() {
+  els.pitchVal.textContent = noteName(params.pitch);
+  els.volumeVal.textContent = String(Math.round(params.volume * 100));
+  els.rolloffVal.textContent = String(Math.round(params.rolloff * 100));
+  els.noiseVal.textContent = String(Math.round(params.noise * 100));
+  els.p1fVal.textContent = String(Math.round(params.peaks[0].freq));
+  els.p1qVal.textContent = params.peaks[0].q.toFixed(1);
+  els.p2fVal.textContent = String(Math.round(params.peaks[1].freq));
+  els.p2qVal.textContent = params.peaks[1].q.toFixed(1);
+  [...els.bars.children].forEach((bar, i) => {
+    const value = params.harmonics[i];
+    bar.querySelector(".fill").style.height = (value * 100) + "%";
+    bar.setAttribute("aria-valuenow", String(Math.round(value * 100)));
+  });
+}
+
+function makeNoiseBuffer(ctx) {
+  const length = ctx.sampleRate * 2;
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let state = 0;
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    state += 0.18 * (white - state);
+    data[i] = state * 0.85;
+  }
+  return buffer;
+}
+
+function ensureAudio() {
+  if (audio) return audio;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new Ctx();
+  const master = ctx.createGain();
+  master.gain.value = 0;
+  const shaper = ctx.createWaveShaper();
+  const curve = new Float32Array(2048);
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i / (curve.length - 1)) * 2 - 1;
+    curve[i] = Math.tanh(x * 1.05);
+  }
+  shaper.curve = curve;
+  shaper.oversample = "2x";
+  const clip = ctx.createGain();
+  clip.gain.value = PEAK_LIMIT;
+  master.connect(shaper);
+  shaper.connect(clip);
+  clip.connect(ctx.destination);
+
+  const oscillators = [];
+  const gains = [];
+  for (let i = 0; i < HARMONIC_COUNT; i++) {
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    osc.connect(gain);
+    gain.connect(master);
+    osc.start();
+    oscillators.push(osc);
+    gains.push(gain);
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = makeNoiseBuffer(ctx);
+  noise.loop = true;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.value = 0;
+  noise.connect(noiseGain);
+  noiseGain.connect(master);
+  noise.start();
+
+  audio = { ctx, master, oscillators, gains, noiseGain };
+  return audio;
+}
+
+function applyAudio(immediate) {
+  if (!audio) return;
+  const now = audio.ctx.currentTime;
+  const fade = immediate ? 0.008 : 0.012;
+  const amps = partialAmplitudes(params);
+  const scale = toneScale(amps);
+  const toneMix = (1 - params.noise) * params.volume;
+  const noiseMix = params.noise * params.volume * 0.55;
+  for (let i = 0; i < HARMONIC_COUNT; i++) {
+    audio.oscillators[i].frequency.setTargetAtTime(params.pitch * (i + 1), now, fade);
+    audio.gains[i].gain.setTargetAtTime(amps[i] * scale * toneMix, now, fade);
+  }
+  audio.noiseGain.gain.setTargetAtTime(noiseMix, now, fade);
+}
+
+async function start() {
+  const graph = ensureAudio();
+  if (graph.ctx.state !== "running") await graph.ctx.resume();
+  applyAudio(true);
+  graph.master.gain.cancelScheduledValues(graph.ctx.currentTime);
+  graph.master.gain.setTargetAtTime(1, graph.ctx.currentTime, 0.008);
+  playing = true;
+  els.play.textContent = "Stop";
+  els.play.setAttribute("aria-pressed", "true");
+}
+
+function stop() {
+  if (!audio) return;
+  const now = audio.ctx.currentTime;
+  audio.master.gain.cancelScheduledValues(now);
+  audio.master.gain.setTargetAtTime(0, now, 0.008);
+  playing = false;
+  els.play.textContent = "Play";
+  els.play.setAttribute("aria-pressed", "false");
+}
+
+function onControl() {
+  readUi();
+  paint();
+  if (playing) applyAudio(false);
+}
+
+function setHarmonic(index, value) {
+  params.harmonics[index] = Math.min(1, Math.max(0, value));
+  paint();
+  if (playing) applyAudio(false);
+}
+
+function bindBar(bar) {
+  const index = Number(bar.dataset.index);
+  function fromEvent(event) {
+    const rect = bar.getBoundingClientRect();
+    const y = (event.clientY - rect.top) / rect.height;
+    setHarmonic(index, 1 - y);
+  }
+  bar.addEventListener("pointerdown", (event) => {
+    bar.setPointerCapture(event.pointerId);
+    fromEvent(event);
+    event.preventDefault();
+  });
+  bar.addEventListener("pointermove", (event) => {
+    if (!bar.hasPointerCapture(event.pointerId)) return;
+    fromEvent(event);
+    event.preventDefault();
+  });
+  bar.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowUp" || event.key === "ArrowRight") {
+      setHarmonic(index, params.harmonics[index] + 0.05);
+      event.preventDefault();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowLeft") {
+      setHarmonic(index, params.harmonics[index] - 0.05);
+      event.preventDefault();
+    }
+  });
+}
+
+makeBars();
+writeUi();
+[...els.bars.children].forEach(bindBar);
+
+["pitch", "volume", "rolloff", "noise", "p1f", "p1q", "p2f", "p2q"].forEach((id) => {
+  els[id].addEventListener("input", onControl);
+});
+
+els.chips.forEach((chip) => {
+  chip.addEventListener("click", () => {
+    params = startingParams(chip.dataset.ex, { pitch: params.pitch, volume: params.volume });
+    writeUi();
+    if (playing) applyAudio(false);
+  });
+});
+
+els.play.addEventListener("click", async () => {
+  if (playing) stop();
+  else await start();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && playing) stop();
+});
+</script>
+</body>
+</html>
