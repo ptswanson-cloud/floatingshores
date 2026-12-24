@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>6542 E Old Paint Trl, Carefree, AZ 85377</title>
+<style>
+:root{--paper:#F5F3EE;--card:#FFFFFF;--line:#DDD8CE;--ink:#1D1B18;--ink-2:#5C574F;--accent:#2F6B6B}
+@media (prefers-color-scheme:dark){:root{--paper:#161616;--card:#202020;--line:#343230;--ink:#ECE9E3;--ink-2:#A8A39A;--accent:#7FC4C4}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:28px 16px 48px;padding-top:max(28px,env(safe-area-inset-top))}
+h1{font:600 1.7rem/1.15 Georgia,"Times New Roman",serif;margin:0 0 8px}
+p.sub{margin:0 0 22px;color:var(--ink-2)}
+p.home{margin:0 0 18px}
+p.home a{color:var(--accent);text-decoration:none;font-size:.95rem;padding:10px 0;display:inline-block}
+p.home a:hover,p.home a:focus-visible{text-decoration:underline}
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.grid button{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card);cursor:pointer}
+.grid button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grid img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;background:var(--line)}
+.grid img.portrait{aspect-ratio:2/3}
+.viewer{position:fixed;inset:0;z-index:20;background:#000;color:#fff;display:none;touch-action:none}
+.viewer.open{display:block}
+.viewer .stage{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.viewer img{max-width:100vw;max-height:100vh;width:auto;height:auto;object-fit:contain;transform-origin:center center;user-select:none;-webkit-user-drag:none}
+.viewer .bar{position:absolute;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent);pointer-events:none}
+.viewer .bar > *{pointer-events:auto}
+.counter{font-size:1rem;letter-spacing:.02em}
+.close,.nav{appearance:none;border:0;background:rgba(0,0,0,.55);color:#fff;cursor:pointer}
+.close{min-width:48px;min-height:48px;border-radius:999px;font-size:1.6rem;line-height:1}
+.nav{position:absolute;top:50%;z-index:3;transform:translateY(-50%);width:56px;height:72px;border-radius:10px;font-size:2rem;line-height:1}
+.nav.prev{left:8px}
+.nav.next{right:8px}
+.close:focus-visible,.nav:focus-visible{outline:2px solid #fff;outline-offset:2px}
+body.locked{overflow:hidden}
+@media (max-width:640px){
+  h1{font-size:1.4rem}
+  .nav{width:52px;height:68px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="home"><a href="/">← Floating Shores</a></p>
+  <h1>6542 E Old Paint Trl, Carefree, AZ 85377</h1>
+  <p class="sub">Tap a photo to view it full screen.</p>
+  <ul class="grid" id="grid"></ul>
+</div>
+
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <div class="bar">
+    <span class="counter" id="counter">1 of 41</span>
+    <button type="button" class="close" id="closeBtn" aria-label="Close photo viewer">×</button>
+  </div>
+  <button type="button" class="nav prev" id="prevBtn" aria-label="Previous photo">‹</button>
+  <div class="stage" id="stage">
+    <img id="full" alt="">
+  </div>
+  <button type="button" class="nav next" id="nextBtn" aria-label="Next photo">›</button>
+</div>
+
+<script>
+const PHOTOS = [
+  {n:"01", alt:"Aerial view of a stucco house among desert trees, with a pool and mountains", w:1280, h:850, portrait:false},
+  {n:"02", alt:"Driveway at dusk leading toward a stucco house, with saguaro cacti", w:1280, h:853, portrait:false},
+  {n:"03", alt:"Front courtyard at dusk with saguaro cacti and a sunburst wall ornament", w:1280, h:853, portrait:false},
+  {n:"04", alt:"Front of a stucco house at dusk with saguaro cacti and a courtyard", w:1280, h:853, portrait:false},
+  {n:"05", alt:"Living room with beamed ceiling, patterned sofas, and a white fireplace", w:1280, h:853, portrait:false},
+  {n:"06", alt:"Living room with sofas, a television, and a view through an arched doorway", w:1280, h:853, portrait:false},
+  {n:"07", alt:"Living room seating with a fireplace, television, and beamed ceiling", w:1280, h:853, portrait:false},
+  {n:"08", alt:"Dining table opening to a living room with a fireplace", w:1280, h:853, portrait:false},
+  {n:"09", alt:"Dining room with a wood table, chandelier, and a large framed mirror", w:1280, h:853, portrait:false},
+  {n:"10", alt:"Sitting room with leather recliners, a sofa, and sliding glass doors", w:1280, h:853, portrait:false},
+  {n:"11", alt:"Sitting room with leather chairs, a sofa, and a painting of red rocks", w:1280, h:853, portrait:false},
+  {n:"12", alt:"Dining table beside a kitchen with dark wood cabinets", w:1280, h:853, portrait:false},
+  {n:"13", alt:"Kitchen island with granite counters, a refrigerator, and dark cabinets", w:1280, h:853, portrait:false},
+  {n:"14", alt:"Kitchen with a granite island, microwave, and a desk with a chair", w:1280, h:853, portrait:false},
+  {n:"15", alt:"Hallway with a leather recliner, built-in cabinets, and glass doors", w:1280, h:853, portrait:false},
+  {n:"16", alt:"Bedroom with a wood bed, kiva fireplace, and beamed ceiling", w:1280, h:853, portrait:false},
+  {n:"17", alt:"Bedroom with a wood bed, fireplace, and an open doorway", w:1280, h:853, portrait:false},
+  {n:"18", alt:"Bathroom with a tiled soaking tub, stained glass window, and wood vanity", w:1280, h:853, portrait:false},
+  {n:"19", alt:"Bathroom with a tiled soaking tub and a glass shower enclosure", w:682, h:1023, portrait:true},
+  {n:"20", alt:"Bathroom vanity with a wood-framed mirror and a tall cabinet", w:682, h:1023, portrait:true},
+  {n:"21", alt:"Bedroom with a log bed, dresser, and windows with blinds", w:1280, h:853, portrait:false},
+  {n:"22", alt:"Bedroom with two white metal twin beds and a ceiling fan", w:1280, h:853, portrait:false},
+  {n:"23", alt:"Office nook with a wood desk, leather chair, and wall of framed photos", w:682, h:1023, portrait:true},
+  {n:"24", alt:"Sitting room with a sofa, television, and built-in shelves", w:1280, h:853, portrait:false},
+  {n:"25", alt:"Bedroom with a four-poster bed, sofa, and windows", w:1280, h:853, portrait:false},
+  {n:"26", alt:"Bedroom with a four-poster bed, sofa, and a kiva fireplace", w:1280, h:853, portrait:false},
+  {n:"27", alt:"Bedroom with a four-poster bed, sofa, and a bookshelf", w:1280, h:853, portrait:false},
+  {n:"28", alt:"Bedroom with a four-poster bed, desk, and sitting area", w:1280, h:853, portrait:false},
+  {n:"29", alt:"Laundry room with a washer, dryer, and wood cabinets", w:682, h:1023, portrait:true},
+  {n:"30", alt:"Covered patio with a small table, chairs, and a sliding glass door", w:1280, h:853, portrait:false},
+  {n:"31", alt:"Bathroom vanity with a tiled mirror, sink, and hanging light", w:682, h:1023, portrait:true},
+  {n:"32", alt:"Covered patio dining table with chairs and desert plants at night", w:1280, h:853, portrait:false},
+  {n:"33", alt:"Covered patio seating with hanging chile ristras and desert plants", w:1280, h:853, portrait:false},
+  {n:"34", alt:"Brick patio leading to a covered outdoor seating area", w:1280, h:853, portrait:false},
+  {n:"35", alt:"Swimming pool at dusk with a small casita and saguaro cacti", w:1280, h:853, portrait:false},
+  {n:"36", alt:"Swimming pool and casita seen from a stone path at night", w:1280, h:853, portrait:false},
+  {n:"37", alt:"Swimming pool at dusk looking toward the house", w:1280, h:853, portrait:false},
+  {n:"38", alt:"Swimming pool and house at dusk with desert landscaping", w:1280, h:853, portrait:false},
+  {n:"39", alt:"Garage interior with two garage doors and storage shelves", w:1280, h:853, portrait:false},
+  {n:"40", alt:"Driveway at night facing garage doors and a basketball hoop", w:1280, h:853, portrait:false},
+  {n:"41", alt:"Aerial dusk view of the house, pool, driveway, and surrounding desert", w:1280, h:853, portrait:false}
+];
+
+const grid = document.getElementById("grid");
+const viewer = document.getElementById("viewer");
+const full = document.getElementById("full");
+const counter = document.getElementById("counter");
+const stage = document.getElementById("stage");
+const closeBtn = document.getElementById("closeBtn");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+
+let index = 0;
+let open = false;
+let pushed = false;
+let scale = 1;
+let tx = 0;
+let ty = 0;
+let pinchStartDist = 0;
+let pinchStartScale = 1;
+let panOrigin = null;
+let swipeOrigin = null;
+let lastTap = 0;
+let gestureMoved = false;
+
+PHOTOS.forEach((photo, i) => {
+  const li = document.createElement("li");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.setAttribute("aria-label", "View photo " + (i + 1) + " of " + PHOTOS.length);
+  const img = document.createElement("img");
+  img.src = "/photos/old-paint-trail/thumbs/" + photo.n + ".webp";
+  img.alt = photo.alt;
+  img.width = photo.portrait ? 267 : 400;
+  img.height = photo.portrait ? 400 : (photo.n === "01" ? 266 : 267);
+  img.loading = i < 6 ? "eager" : "lazy";
+  img.decoding = "async";
+  if (photo.portrait) img.className = "portrait";
+  btn.appendChild(img);
+  btn.addEventListener("click", () => openViewer(i));
+  li.appendChild(btn);
+  grid.appendChild(li);
+});
+
+function applyTransform() {
+  full.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+}
+
+function resetZoom() {
+  scale = 1;
+  tx = 0;
+  ty = 0;
+  applyTransform();
+}
+
+function show(i) {
+  index = (i + PHOTOS.length) % PHOTOS.length;
+  const photo = PHOTOS[index];
+  resetZoom();
+  full.src = "/photos/old-paint-trail/" + photo.n + ".jpg";
+  full.alt = photo.alt;
+  full.width = photo.w;
+  full.height = photo.h;
+  counter.textContent = (index + 1) + " of " + PHOTOS.length;
+  const preload = [index - 1, index + 1];
+  preload.forEach((j) => {
+    const p = PHOTOS[(j + PHOTOS.length) % PHOTOS.length];
+    const im = new Image();
+    im.src = "/photos/old-paint-trail/" + p.n + ".jpg";
+  });
+}
+
+function openViewer(i) {
+  show(i);
+  open = true;
+  viewer.hidden = false;
+  viewer.classList.add("open");
+  document.body.classList.add("locked");
+  closeBtn.focus();
+  if (!history.state || !history.state.viewerOpen) {
+    history.pushState({ viewerOpen: true }, "");
+    pushed = true;
+  }
+}
+
+function hideViewer() {
+  open = false;
+  viewer.classList.remove("open");
+  viewer.hidden = true;
+  document.body.classList.remove("locked");
+  resetZoom();
+  full.removeAttribute("src");
+}
+
+function closeViewer() {
+  if (!open) return;
+  if (pushed) {
+    pushed = false;
+    history.back();
+  } else {
+    hideViewer();
+  }
+}
+
+function prev() { if (open) show(index - 1); }
+function next() { if (open) show(index + 1); }
+
+closeBtn.addEventListener("click", closeViewer);
+prevBtn.addEventListener("click", prev);
+nextBtn.addEventListener("click", next);
+
+window.addEventListener("popstate", () => {
+  if (open) {
+    pushed = false;
+    hideViewer();
+  }
+});
+
+window.addEventListener("keydown", (e) => {
+  if (!open) return;
+  if (e.key === "Escape") { e.preventDefault(); closeViewer(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); next(); }
+});
+
+function touchDist(a, b) {
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+}
+
+stage.addEventListener("touchstart", (e) => {
+  if (!open) return;
+  if (e.touches.length === 2) {
+    pinchStartDist = touchDist(e.touches[0], e.touches[1]);
+    pinchStartScale = scale;
+    swipeOrigin = null;
+    panOrigin = null;
+  } else if (e.touches.length === 1) {
+    gestureMoved = false;
+    if (scale > 1) {
+      panOrigin = { x: e.touches[0].clientX - tx, y: e.touches[0].clientY - ty };
+      swipeOrigin = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    } else {
+      swipeOrigin = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      panOrigin = null;
+    }
+  }
+}, { passive: true });
+
+stage.addEventListener("touchmove", (e) => {
+  if (!open) return;
+  if (e.touches.length === 2) {
+    e.preventDefault();
+    const d = touchDist(e.touches[0], e.touches[1]);
+    if (pinchStartDist > 0) {
+      scale = Math.min(4, Math.max(1, pinchStartScale * (d / pinchStartDist)));
+      if (scale === 1) { tx = 0; ty = 0; }
+      applyTransform();
+    }
+  } else if (e.touches.length === 1 && panOrigin && scale > 1) {
+    e.preventDefault();
+    tx = e.touches[0].clientX - panOrigin.x;
+    ty = e.touches[0].clientY - panOrigin.y;
+    applyTransform();
+  } else if (e.touches.length === 1 && swipeOrigin && scale === 1) {
+    e.preventDefault();
+  }
+}, { passive: false });
+
+stage.addEventListener("touchend", (e) => {
+  if (!open) return;
+  if (swipeOrigin && e.changedTouches.length === 1 && e.touches.length === 0) {
+    const dx = e.changedTouches[0].clientX - swipeOrigin.x;
+    const dy = e.changedTouches[0].clientY - swipeOrigin.y;
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) gestureMoved = true;
+    if (scale === 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (dx < 0) next();
+      else prev();
+      lastTap = 0;
+    } else if (!gestureMoved && scale >= 1) {
+      const now = Date.now();
+      if (now - lastTap < 280) {
+        if (scale > 1) resetZoom();
+        else { scale = 2.5; applyTransform(); }
+        lastTap = 0;
+      } else {
+        lastTap = now;
+      }
+    }
+  }
+  if (e.touches.length < 2) pinchStartDist = 0;
+  if (e.touches.length === 0) {
+    swipeOrigin = null;
+    panOrigin = null;
+    if (scale < 1.05) resetZoom();
+  }
+});
+
+stage.addEventListener("wheel", (e) => {
+  if (!open) return;
+  if (e.ctrlKey) {
+    e.preventDefault();
+    const nextScale = Math.min(4, Math.max(1, scale * (e.deltaY < 0 ? 1.08 : 0.92)));
+    scale = nextScale;
+    if (scale === 1) { tx = 0; ty = 0; }
+    applyTransform();
+  }
+}, { passive: false });
+</script>
+</body>
+</html>
