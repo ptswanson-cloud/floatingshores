@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test driver-log/lib.test.mjs dont-say-it.test.mjs"
+    "test": "node --test driver-log/lib.test.mjs dont-say-it.test.mjs tone-lab.test.mjs"
   }
 }
