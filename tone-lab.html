@@ -33,15 +33,24 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .app{
   min-height:100dvh;max-width:760px;margin:0 auto;
-  padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));
-  display:flex;flex-direction:column;gap:8px;
+  padding:max(6px,env(safe-area-inset-top)) 12px max(6px,env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:6px;
 }
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .home{color:var(--accent);text-decoration:none;font-size:.9rem;padding:10px 0;min-height:44px;display:inline-flex;align-items:center}
 .home:hover,.home:focus-visible{text-decoration:underline}
 h1{font:600 1.25rem/1.1 Georgia,"Times New Roman",serif;margin:0}
 .note{margin:0;color:var(--ink-2);font-size:.78rem}
+.scopepin{
+  position:sticky;top:0;z-index:3;background:var(--paper);
+  display:grid;gap:6px;padding-bottom:2px;
+}
 .playrow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.scopeblock{display:grid;gap:4px}
+.scopeblock canvas{
+  width:100%;height:78px;display:block;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+}
 .play{
   min-width:92px;min-height:52px;border:0;border-radius:14px;
   background:var(--accent);color:var(--on-accent);font-weight:700;font-size:1.05rem;
@@ -64,7 +73,7 @@ input[type=range]{
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
 .panel h2{margin:0 0 6px;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
-.bars{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;height:118px;touch-action:none}
+.bars{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;height:108px;touch-action:none}
 .bar{
   position:relative;border-radius:8px;background:var(--bar-dim);overflow:hidden;
   touch-action:none;user-select:none;
@@ -83,12 +92,17 @@ input[type=range]{
 }
 @media (max-width:420px){
   .chip{font-size:.74rem}
-  .bars{height:104px}
+  .bars{height:84px}
   h1{font-size:1.15rem}
+  .scopeblock canvas{height:66px}
+  .note{font-size:.74rem}
+  .app{gap:5px}
+  .panel{padding:6px}
 }
 @media (min-width:700px){
-  .app{padding-top:16px;gap:10px}
-  .bars{height:132px}
+  .app{padding-top:12px;gap:8px}
+  .bars{height:120px}
+  .scopeblock canvas{height:84px}
 }
 </style>
 </head>
@@ -100,19 +114,25 @@ input[type=range]{
   </div>
   <p class="note">Simple model: stacked harmonics, two body peaks, and breath noise.</p>
 
-  <div class="playrow">
-    <button class="play" id="play" type="button" aria-pressed="false">Play</button>
-    <div class="sliders">
-      <div class="row">
-        <label for="pitch">Pitch</label>
-        <input id="pitch" type="range" min="48" max="84" step="1" value="69">
-        <span class="val" id="pitchVal">A4</span>
+  <div class="scopepin">
+    <div class="playrow">
+      <button class="play" id="play" type="button" aria-pressed="false">Play</button>
+      <div class="sliders">
+        <div class="row">
+          <label for="pitch">Pitch</label>
+          <input id="pitch" type="range" min="48" max="84" step="1" value="69">
+          <span class="val" id="pitchVal">A4</span>
+        </div>
+        <div class="row">
+          <label for="volume">Volume</label>
+          <input id="volume" type="range" min="0" max="100" step="1" value="55">
+          <span class="val" id="volumeVal">55</span>
+        </div>
       </div>
-      <div class="row">
-        <label for="volume">Volume</label>
-        <input id="volume" type="range" min="0" max="100" step="1" value="55">
-        <span class="val" id="volumeVal">55</span>
-      </div>
+    </div>
+    <div class="scopeblock">
+      <div class="lbl">Sound wave</div>
+      <canvas id="scope" width="640" height="156" aria-label="Sound wave"></canvas>
     </div>
   </div>
 
@@ -180,7 +200,11 @@ import {
   midiToHz,
   hzToMidi,
   noteName,
-  PEAK_LIMIT
+  PEAK_LIMIT,
+  SCOPE_FFT_SIZE,
+  SCOPE_VERTICAL,
+  extractAlignedWindow,
+  scopeWindowSeconds
 } from "./tone-lab.mjs";
 
 const els = {
@@ -202,12 +226,15 @@ const els = {
   p2q: document.getElementById("p2q"),
   p2qVal: document.getElementById("p2qVal"),
   bars: document.getElementById("bars"),
-  chips: [...document.querySelectorAll(".chip")]
+  chips: [...document.querySelectorAll(".chip")],
+  scope: document.getElementById("scope")
 };
 
 let params = startingParams("free-reed");
 let audio = null;
 let playing = false;
+let scopeFrame = 0;
+let scopeSamples = null;
 
 function makeBars() {
   els.bars.innerHTML = "";
@@ -306,7 +333,11 @@ function ensureAudio() {
   clip.gain.value = PEAK_LIMIT;
   master.connect(shaper);
   shaper.connect(clip);
-  clip.connect(ctx.destination);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = SCOPE_FFT_SIZE;
+  analyser.smoothingTimeConstant = 0;
+  clip.connect(analyser);
+  analyser.connect(ctx.destination);
 
   const oscillators = [];
   const gains = [];
@@ -331,8 +362,115 @@ function ensureAudio() {
   noiseGain.connect(master);
   noise.start();
 
-  audio = { ctx, master, oscillators, gains, noiseGain };
+  audio = { ctx, master, oscillators, gains, noiseGain, analyser };
+  scopeSamples = new Float32Array(analyser.fftSize);
   return audio;
+}
+
+function scopeColors() {
+  const styles = getComputedStyle(document.documentElement);
+  return {
+    card: styles.getPropertyValue("--card").trim() || "#FFFFFF",
+    line: styles.getPropertyValue("--line").trim() || "#DDD8CE",
+    wave: styles.getPropertyValue("--accent").trim() || "#2F6B6B",
+    mute: styles.getPropertyValue("--ink-2").trim() || "#5C574F"
+  };
+}
+
+function sizeScope() {
+  const canvas = els.scope;
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const width = Math.max(1, Math.round(rect.width * dpr));
+  const height = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+}
+
+function drawScopePath(samples) {
+  const canvas = els.scope;
+  const ctx = canvas.getContext("2d");
+  const colors = scopeColors();
+  const width = canvas.width;
+  const height = canvas.height;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = colors.card;
+  ctx.fillRect(0, 0, width, height);
+
+  const mid = height / 2;
+  ctx.strokeStyle = colors.line;
+  ctx.lineWidth = Math.max(1, dpr);
+  ctx.beginPath();
+  ctx.moveTo(0, mid);
+  ctx.lineTo(width, mid);
+  ctx.stroke();
+
+  if (!samples || !samples.length) return;
+
+  const pad = 6 * dpr;
+  const amp = Math.max(1, mid - pad);
+  ctx.strokeStyle = colors.wave;
+  ctx.lineWidth = Math.max(1.5, 1.6 * dpr);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let x = 0; x < width; x++) {
+    const index = (x / Math.max(1, width - 1)) * (samples.length - 1);
+    const i = Math.floor(index);
+    const frac = index - i;
+    const a = samples[i];
+    const b = samples[Math.min(samples.length - 1, i + 1)];
+    const sample = a + (b - a) * frac;
+    const y = mid - (sample / SCOPE_VERTICAL) * amp;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function drawFlatScope() {
+  sizeScope();
+  drawScopePath(null);
+}
+
+function drawLiveScope() {
+  if (!playing || !audio || !scopeSamples) {
+    drawFlatScope();
+    return;
+  }
+  sizeScope();
+  audio.analyser.getFloatTimeDomainData(scopeSamples);
+  const aligned = extractAlignedWindow(
+    scopeSamples,
+    audio.ctx.sampleRate,
+    params.pitch,
+    scopeWindowSeconds(params.pitch)
+  );
+  drawScopePath(aligned);
+}
+
+function scopeLoop() {
+  if (!playing) {
+    scopeFrame = 0;
+    drawFlatScope();
+    return;
+  }
+  drawLiveScope();
+  scopeFrame = requestAnimationFrame(scopeLoop);
+}
+
+function startScope() {
+  if (scopeFrame) cancelAnimationFrame(scopeFrame);
+  scopeFrame = requestAnimationFrame(scopeLoop);
+}
+
+function stopScope() {
+  if (scopeFrame) cancelAnimationFrame(scopeFrame);
+  scopeFrame = 0;
+  drawFlatScope();
 }
 
 function applyAudio(immediate) {
@@ -359,6 +497,7 @@ async function start() {
   playing = true;
   els.play.textContent = "Stop";
   els.play.setAttribute("aria-pressed", "true");
+  startScope();
 }
 
 function stop() {
@@ -369,6 +508,7 @@ function stop() {
   playing = false;
   els.play.textContent = "Play";
   els.play.setAttribute("aria-pressed", "false");
+  stopScope();
 }
 
 function onControl() {
@@ -413,7 +553,25 @@ function bindBar(bar) {
 
 makeBars();
 writeUi();
+drawFlatScope();
 [...els.bars.children].forEach(bindBar);
+
+window.addEventListener("resize", () => {
+  if (playing) drawLiveScope();
+  else drawFlatScope();
+});
+if (window.ResizeObserver) {
+  new ResizeObserver(() => {
+    if (playing) drawLiveScope();
+    else drawFlatScope();
+  }).observe(els.scope);
+}
+if (window.matchMedia) {
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (playing) drawLiveScope();
+    else drawFlatScope();
+  });
+}
 
 ["pitch", "volume", "rolloff", "noise", "p1f", "p1q", "p2f", "p2q"].forEach((id) => {
   els[id].addEventListener("input", onControl);

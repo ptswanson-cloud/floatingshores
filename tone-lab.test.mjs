@@ -8,11 +8,15 @@ import {
   betweenHarmonicEnergy,
   clampParams,
   estimateFundamental,
+  extractAlignedWindow,
   harmonicSpectrum,
   partialAmplitudes,
   peakAbs,
   renderTone,
+  risingZeroCrossings,
   rms,
+  scopeTriggerIndex,
+  scopeWindowSeconds,
   spectralDistance,
   startingParams
 } from "./tone-lab.mjs";
@@ -208,5 +212,113 @@ test("slider extremes stay finite, unclipped, and bounded", () => {
     assert.ok(level <= PEAK_LIMIT, String(level));
     const amps = partialAmplitudes(params);
     for (const amp of amps) assert.equal(Number.isFinite(amp), true);
+  }
+});
+
+function sineBuffer(length, rate, freq, startSample, amp = 0.4) {
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    out[i] = amp * Math.sin((2 * Math.PI * freq * (i + startSample)) / rate);
+  }
+  return out;
+}
+
+function harmonicBuffer(length, rate, freq, startSample, partials) {
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const t = (i + startSample) / rate;
+    let sample = 0;
+    for (let h = 0; h < partials.length; h++) {
+      sample += partials[h] * Math.sin(2 * Math.PI * (h + 1) * freq * t);
+    }
+    out[i] = sample;
+  }
+  return out;
+}
+
+function windowDistance(a, b) {
+  const n = Math.min(a.length, b.length);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const d = a[i] - b[i];
+    sum += d * d;
+  }
+  return Math.sqrt(sum / n);
+}
+
+test("scope window stays near 10 ms and opens up at the lowest pitch", () => {
+  const mid = scopeWindowSeconds(440);
+  const high = scopeWindowSeconds(1046.5);
+  const low = scopeWindowSeconds(130.81);
+  assert.ok(Math.abs(mid - 0.01) < 1e-9, String(mid));
+  assert.ok(Math.abs(high - 0.01) < 1e-9, String(high));
+  assert.ok(low > 0.01, String(low));
+  assert.ok(low < 0.016, String(low));
+  assert.ok(low * 130.81 >= 1.65, String(low * 130.81));
+});
+
+test("a sine trigger lands on a rising zero crossing", () => {
+  const pitch = 440;
+  const samples = sineBuffer(2048, RATE, pitch, 37);
+  const windowSamples = scopeWindowSeconds(pitch) * RATE;
+  const trigger = scopeTriggerIndex(samples, RATE, pitch, windowSamples);
+  const prev = samples[Math.floor(trigger)] ?? 0;
+  const next = samples[Math.min(samples.length - 1, Math.ceil(trigger))] ?? 0;
+  assert.ok(prev <= 0.02, String(prev));
+  assert.ok(next >= -0.02, String(next));
+  const crossings = risingZeroCrossings(samples, trigger - 2, trigger + 2);
+  assert.ok(crossings.some((crossing) => Math.abs(crossing - trigger) < 1.2), String(trigger));
+});
+
+test("aligned windows stay still when the buffer slides", () => {
+  const pitch = 246.94;
+  const windowSeconds = scopeWindowSeconds(pitch);
+  const offsets = [0, 19, 53, 110, 240];
+  const waves = offsets.map((offset) => {
+    const samples = sineBuffer(2048, RATE, pitch, offset);
+    return extractAlignedWindow(samples, RATE, pitch, windowSeconds);
+  });
+  for (let i = 1; i < waves.length; i++) {
+    const distance = windowDistance(waves[0], waves[i]);
+    assert.ok(distance < 0.02, offsets[i] + " drifted by " + distance);
+  }
+});
+
+test("complex harmonics that cross zero several times still lock to the pitch", () => {
+  const pitch = 220;
+  const partials = [0.42, 1, 0.38, 0.86, 0.3, 0.72, 0.24, 0.58];
+  const probe = harmonicBuffer(2048, RATE, pitch, 0, partials);
+  const period = RATE / pitch;
+  const crossings = risingZeroCrossings(probe, 1, Math.round(period * 3));
+  assert.ok(crossings.length >= 6, "expected several crossings, got " + crossings.length);
+
+  const windowSeconds = scopeWindowSeconds(pitch);
+  const offsets = [0, 11, 40, 87, 160];
+  const waves = offsets.map((offset) => {
+    const samples = harmonicBuffer(2048, RATE, pitch, offset, partials);
+    return extractAlignedWindow(samples, RATE, pitch, windowSeconds);
+  });
+  for (let i = 1; i < waves.length; i++) {
+    const distance = windowDistance(waves[0], waves[i]);
+    assert.ok(distance < 0.03, offsets[i] + " drifted by " + distance);
+  }
+  assert.ok(rms(waves[0]) > 0.1, String(rms(waves[0])));
+});
+
+test("rendered cane-reed output aligns across shifted analyser buffers", () => {
+  const params = startingParams("cane-reed");
+  params.pitch = 196;
+  params.noise = 0;
+  params.volume = 0.7;
+  const rendered = renderTone(params, { sampleRate: RATE, seconds: 0.35, fadeMs: 8, seed: 3 });
+  const start = Math.round(0.05 * RATE);
+  const windowSeconds = scopeWindowSeconds(params.pitch);
+  const waves = [0, 23, 61, 140].map((offset) => {
+    const slice = rendered.subarray(start + offset, start + offset + 2048);
+    return extractAlignedWindow(slice, RATE, params.pitch, windowSeconds);
+  });
+  for (let i = 1; i < waves.length; i++) {
+    const distance = windowDistance(waves[0], waves[i]);
+    assert.ok(distance < 0.04, "offset drift " + distance);
   }
 });

@@ -282,3 +282,121 @@ export function betweenHarmonicEnergy(samples, sampleRate, pitch) {
   }
   return energy;
 }
+
+export const SCOPE_WINDOW_SECONDS = 0.01;
+export const SCOPE_VERTICAL = 0.72;
+export const SCOPE_FFT_SIZE = 2048;
+export const SCOPE_SILENCE = 1e-4;
+
+export function scopeWindowSeconds(pitch) {
+  const hz = clamp(pitch, PITCH_MIN, PITCH_MAX);
+  const period = 1 / hz;
+  const minSeconds = 1.7 * period;
+  const maxSeconds = 12 * period;
+  let seconds = SCOPE_WINDOW_SECONDS;
+  if (seconds < minSeconds) seconds = minSeconds;
+  if (seconds > maxSeconds) seconds = maxSeconds;
+  return seconds;
+}
+
+function hann(i, n) {
+  if (n <= 1) return 1;
+  return 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1));
+}
+
+export function sampleLinear(samples, index) {
+  if (!samples.length) return 0;
+  if (index <= 0) return samples[0];
+  if (index >= samples.length - 1) return samples[samples.length - 1];
+  const i = Math.floor(index);
+  const frac = index - i;
+  return samples[i] + (samples[i + 1] - samples[i]) * frac;
+}
+
+export function estimateFundamentalPhase(samples, sampleRate, pitch, start, length) {
+  const from = Math.max(0, start || 0);
+  const n = Math.min(length == null ? samples.length - from : length, samples.length - from);
+  if (n < 8 || !(pitch > 0) || !(sampleRate > 0)) return 0;
+  const omega = (2 * Math.PI * pitch) / sampleRate;
+  let re = 0;
+  let im = 0;
+  for (let i = 0; i < n; i++) {
+    const weight = hann(i, n);
+    const sample = samples[from + i];
+    const angle = omega * i;
+    re += sample * Math.cos(angle) * weight;
+    im += sample * Math.sin(angle) * weight;
+  }
+  return Math.atan2(re, im);
+}
+
+export function risingZeroCrossings(samples, start, end) {
+  const crossings = [];
+  const from = Math.max(1, Math.floor(start));
+  const to = Math.min(samples.length - 1, Math.ceil(end));
+  for (let i = from; i <= to; i++) {
+    const prev = samples[i - 1];
+    const next = samples[i];
+    if (prev < 0 && next >= 0) {
+      const span = next - prev;
+      const frac = span === 0 ? 0 : -prev / span;
+      crossings.push(i - 1 + frac);
+    }
+  }
+  return crossings;
+}
+
+export function scopeTriggerIndex(samples, sampleRate, pitch, windowSamples) {
+  const n = samples.length;
+  const need = Math.max(2, Math.ceil(windowSamples) + 2);
+  if (n < need + 4 || !(pitch > 0) || !(sampleRate > 0)) return 0;
+
+  let sumSq = 0;
+  for (let i = 0; i < n; i++) sumSq += samples[i] * samples[i];
+  if (Math.sqrt(sumSq / n) < SCOPE_SILENCE) return 0;
+
+  const period = sampleRate / pitch;
+  const minTrigger = 1;
+  const maxTrigger = n - need;
+  const analysisLen = Math.min(maxTrigger, Math.max(Math.round(period * 4), 256));
+  const phase = estimateFundamentalPhase(samples, sampleRate, pitch, 0, analysisLen);
+  const omega = (2 * Math.PI * pitch) / sampleRate;
+  let trigger = -phase / omega;
+  while (trigger < minTrigger) trigger += period;
+  while (trigger - period >= minTrigger) trigger -= period;
+  while (trigger > maxTrigger) trigger -= period;
+  if (trigger < minTrigger) trigger = minTrigger;
+  if (trigger > maxTrigger) trigger = maxTrigger;
+
+  const scanEnd = Math.min(n - 1, analysisLen + period);
+  const crossings = risingZeroCrossings(samples, 1, scanEnd);
+  const cycles = Math.max(1, analysisLen / period);
+  const crossingsPerCycle = crossings.length / cycles;
+  if (crossingsPerCycle <= 1.35) {
+    let best = null;
+    let bestDist = period * 0.18;
+    const local = risingZeroCrossings(samples, trigger - period * 0.5, trigger + period * 0.5);
+    for (const crossing of local) {
+      if (crossing < minTrigger || crossing > maxTrigger) continue;
+      const dist = Math.abs(crossing - trigger);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = crossing;
+      }
+    }
+    if (best != null) trigger = best;
+  }
+  return trigger;
+}
+
+export function extractAlignedWindow(samples, sampleRate, pitch, windowSeconds) {
+  const seconds = windowSeconds == null ? scopeWindowSeconds(pitch) : windowSeconds;
+  const windowSamples = Math.max(2, seconds * sampleRate);
+  const trigger = scopeTriggerIndex(samples, sampleRate, pitch, windowSamples);
+  const count = Math.max(2, Math.round(windowSamples));
+  const out = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    out[i] = sampleLinear(samples, trigger + (i * windowSamples) / Math.max(1, count - 1));
+  }
+  return out;
+}
