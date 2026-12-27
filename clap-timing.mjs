@@ -8,8 +8,10 @@ export const COUNT_EIGHT = 8;
 export const TARGET_BEATS_AFTER_LAST_BEEP = COUNT_FOUR;
 export const BEEP_HZ = 988;
 export const BEEP_DURATION_S = 0.072;
+export const BEEP_GAIN_PREVIOUS = 0.28;
+export const BEEP_GAIN = 0.62;
 export const START_DELAY_S = 0.28;
-export const LISTEN_AFTER_LAST_BEEP_S = 0.24;
+export const LISTEN_AFTER_LAST_BEEP_S = 0.3;
 export const WINDOW_AFTER_TARGET_BEATS = 1.3;
 export const WINDOW_AFTER_TARGET_S = WINDOW_AFTER_TARGET_BEATS * (BEAT_MS / 1000);
 export const TOO_EARLY_BEATS = 1;
@@ -258,6 +260,22 @@ export function framesFromSamples(samples, sampleRate, startTime = 0, hop = 128)
 
 export function synthesizeSilence(sampleRate, seconds) {
   return new Float32Array(Math.max(0, Math.round(sampleRate * seconds)));
+}
+
+export function synthesizeBeep(sampleRate, seconds = BEEP_DURATION_S, peak = BEEP_GAIN, freq = BEEP_HZ) {
+  const length = Math.max(1, Math.round(sampleRate * seconds));
+  const samples = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const t = i / sampleRate;
+    const attack = Math.min(1, t / 0.006);
+    const release = Math.min(1, (seconds - t) / 0.012);
+    samples[i] = Math.sin(2 * Math.PI * freq * t) * peak * attack * Math.max(0, release);
+  }
+  return samples;
+}
+
+export function beepLoudnessIncreaseDb(nextGain = BEEP_GAIN, previousGain = BEEP_GAIN_PREVIOUS) {
+  return 20 * Math.log10(nextGain / previousGain);
 }
 
 export function synthesizeClap(sampleRate, seconds = 0.04, peak = 0.7) {
