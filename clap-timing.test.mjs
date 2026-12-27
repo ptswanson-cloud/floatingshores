@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  BEAT_MS,
+  ON_TIME_MS,
+  TOO_EARLY_MS,
+  beatSeconds,
+  beepSchedule,
+  classifyResult,
+  detectOnsetsFromFrames,
+  formatScore,
+  framesFromSamples,
+  lastBeepTime,
+  listenWindow,
+  matchBeepOnsets,
+  placeClap,
+  synthesizeSilence,
+  roundTripFromBeeps,
+  scoreMilliseconds,
+  targetOffsetSeconds
+} from "./clap-timing.mjs";
+
+const RATE = 48000;
+
+test("four beeps are evenly spaced and the target is four beats after the last beep", () => {
+  const startAt = 1.2;
+  const beatS = beatSeconds(BEAT_MS);
+  const times = beepSchedule(startAt, beatS);
+  assert.equal(times.length, 4);
+  assert.ok(Math.abs((times[1] - times[0]) - beatS) < 1e-12);
+  assert.ok(Math.abs((times[3] - times[2]) - beatS) < 1e-12);
+  assert.equal(lastBeepTime(startAt, beatS), times[3]);
+  assert.equal(targetOffsetSeconds(beatS), 4 * beatS);
+});
+
+test("score is negative when early and positive when late", () => {
+  assert.equal(scoreMilliseconds(2.4, 2.5), -100);
+  assert.equal(scoreMilliseconds(2.58, 2.5), 80);
+  assert.equal(scoreMilliseconds(2.5, 2.5), 0);
+  assert.equal(formatScore(-100), "-100 ms");
+  assert.equal(formatScore(80), "+80 ms");
+  assert.equal(formatScore(0), "0 ms");
+});
+
+test("results name early, late, on time, too early, and no clap", () => {
+  assert.equal(classifyResult({ heardClap: true, scoreMs: 0 }).label, "Right on the money");
+  assert.equal(classifyResult({ heardClap: true, scoreMs: -(ON_TIME_MS + 1) }).label, "Early");
+  assert.equal(classifyResult({ heardClap: true, scoreMs: ON_TIME_MS + 1 }).label, "Late");
+  assert.equal(classifyResult({ heardClap: true, scoreMs: TOO_EARLY_MS }).label, "Too early");
+  assert.equal(classifyResult({ heardClap: false, scoreMs: 0 }).label, "No clap");
+});
+
+test("measured beep leak sets the clap target in microphone time", () => {
+  const beepTimes = [1, 1.6, 2.2, 2.8];
+  const onsetTimes = [1.07, 1.668, 2.271, 2.869];
+  const delays = matchBeepOnsets(beepTimes, onsetTimes);
+  assert.equal(delays.length, 4);
+  const roundTrip = roundTripFromBeeps(beepTimes, onsetTimes);
+  assert.ok(Math.abs(roundTrip - 0.0695) < 0.002);
+  const window = listenWindow({
+    lastBeepScheduled: 2.8,
+    beatS: 0.6,
+    roundTripS: roundTrip,
+    outputLatencyS: 0.02,
+    inputLatencyS: 0.03
+  });
+  assert.equal(window.usedMeasuredRoundTrip, true);
+  assert.ok(Math.abs(window.targetMic - (2.8 + roundTrip + 2.4)) < 1e-9);
+  assert.ok(window.listenFrom > 2.8);
+  assert.ok(window.listenUntil > window.targetMic);
+});
+
+test("latency fallback still places the target four beats after the last beep", () => {
+  const window = listenWindow({
+    lastBeepScheduled: 3,
+    beatS: 0.6,
+    roundTripS: null,
+    outputLatencyS: 0.04,
+    inputLatencyS: 0.03
+  });
+  assert.equal(window.usedMeasuredRoundTrip, false);
+  assert.ok(Math.abs(window.targetMic - (3 + 0.04 + 0.03 + 2.4)) < 1e-9);
+});
+
+test("a clap spike is detected and quiet audio is not", () => {
+  const quiet = framesFromSamples(synthesizeSilence(RATE, 0.4), RATE, 0);
+  assert.equal(detectOnsetsFromFrames(quiet).length, 0);
+
+  const clapAt = 0.18;
+  const samples = placeClap(0.45, clapAt, RATE, 0.8);
+  const onsets = detectOnsetsFromFrames(framesFromSamples(samples, RATE, 5));
+  assert.equal(onsets.length, 1);
+  assert.ok(Math.abs(onsets[0].time - (5 + clapAt)) < 0.02);
+});
+
+test("the app's own beep onsets are ignored as clap candidates once listening starts later", () => {
+  const window = listenWindow({
+    lastBeepScheduled: 2.8,
+    beatS: 0.6,
+    roundTripS: 0.07,
+    outputLatencyS: 0.02,
+    inputLatencyS: 0.03
+  });
+  const beepHeardAt = 2.87;
+  assert.ok(beepHeardAt < window.listenFrom);
+  const clapHeardAt = window.targetMic + 0.03;
+  assert.ok(clapHeardAt >= window.listenFrom && clapHeardAt <= window.listenUntil);
+});

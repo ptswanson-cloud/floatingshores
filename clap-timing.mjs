@@ -1,0 +1,263 @@
+export const BEAT_MS = 600;
+export const BEEP_COUNT = 4;
+export const TARGET_BEATS_AFTER_LAST_BEEP = 4;
+export const BEEP_HZ = 988;
+export const BEEP_DURATION_S = 0.072;
+export const START_DELAY_S = 0.28;
+export const LISTEN_AFTER_LAST_BEEP_S = 0.24;
+export const WINDOW_AFTER_TARGET_S = 0.78;
+export const TOO_EARLY_MS = -600;
+export const ON_TIME_MS = 45;
+export const DEFAULT_OUTPUT_LATENCY_S = 0.025;
+export const DEFAULT_INPUT_LATENCY_S = 0.03;
+export const MIN_ONSET_RMS = 0.028;
+export const MIN_ONSET_PEAK = 0.07;
+export const ONSET_RATIO = 4.6;
+export const ONSET_RISE = 1.7;
+export const REFRACTORY_S = 0.18;
+export const BEEP_MATCH_MIN_S = 0.008;
+export const BEEP_MATCH_MAX_S = 0.28;
+
+export function beatSeconds(beatMs = BEAT_MS) {
+  return beatMs / 1000;
+}
+
+export function beepSchedule(startAt, beatS = beatSeconds(), count = BEEP_COUNT) {
+  const times = [];
+  for (let i = 0; i < count; i++) times.push(startAt + i * beatS);
+  return times;
+}
+
+export function lastBeepTime(startAt, beatS = beatSeconds(), count = BEEP_COUNT) {
+  return startAt + (count - 1) * beatS;
+}
+
+export function targetOffsetSeconds(beatS = beatSeconds()) {
+  return TARGET_BEATS_AFTER_LAST_BEEP * beatS;
+}
+
+export function scoreMilliseconds(clapTime, targetTime) {
+  return Math.round((clapTime - targetTime) * 1000);
+}
+
+export function formatScore(scoreMs) {
+  const n = Math.round(Number(scoreMs) || 0);
+  if (n > 0) return "+" + n + " ms";
+  return n + " ms";
+}
+
+export function classifyResult({ heardClap, scoreMs }) {
+  if (!heardClap) {
+    return { kind: "miss", label: "No clap", detail: "No clap was heard in time." };
+  }
+  const score = Math.round(Number(scoreMs) || 0);
+  if (score <= TOO_EARLY_MS) {
+    return { kind: "too-early", label: "Too early", detail: "That clap came before the silent fourth beat." };
+  }
+  if (Math.abs(score) <= ON_TIME_MS) {
+    return { kind: "hit", label: "Right on the money", detail: "The clap landed on the beat." };
+  }
+  if (score < 0) {
+    return { kind: "early", label: "Early", detail: "The clap came before the beat." };
+  }
+  return { kind: "late", label: "Late", detail: "The clap came after the beat." };
+}
+
+export function finiteLatency(value, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return fallback;
+  return n;
+}
+
+export function outputLatencySeconds(ctx, fallback = DEFAULT_OUTPUT_LATENCY_S) {
+  if (!ctx) return fallback;
+  const output = finiteLatency(ctx.outputLatency, NaN);
+  if (Number.isFinite(output) && output > 0) return output;
+  const base = finiteLatency(ctx.baseLatency, NaN);
+  if (Number.isFinite(base) && base > 0) return base;
+  return fallback;
+}
+
+export function inputLatencySeconds(track, fallback = DEFAULT_INPUT_LATENCY_S) {
+  try {
+    const settings = track && track.getSettings ? track.getSettings() : null;
+    const latency = settings ? finiteLatency(settings.latency, NaN) : NaN;
+    if (Number.isFinite(latency) && latency > 0 && latency < 0.25) return latency;
+  } catch {}
+  return fallback;
+}
+
+export function median(values) {
+  const nums = values.filter((value) => Number.isFinite(value)).slice().sort((a, b) => a - b);
+  if (!nums.length) return null;
+  const mid = Math.floor(nums.length / 2);
+  if (nums.length % 2) return nums[mid];
+  return (nums[mid - 1] + nums[mid]) / 2;
+}
+
+export function matchBeepOnsets(beepTimes, onsetTimes) {
+  const delays = [];
+  const used = new Set();
+  for (const beep of beepTimes) {
+    let best = -1;
+    let bestDelay = Infinity;
+    for (let i = 0; i < onsetTimes.length; i++) {
+      if (used.has(i)) continue;
+      const delay = onsetTimes[i] - beep;
+      if (delay < BEEP_MATCH_MIN_S || delay > BEEP_MATCH_MAX_S) continue;
+      if (delay < bestDelay) {
+        bestDelay = delay;
+        best = i;
+      }
+    }
+    if (best >= 0) {
+      used.add(best);
+      delays.push(bestDelay);
+    }
+  }
+  return delays;
+}
+
+export function roundTripFromBeeps(beepTimes, onsetTimes) {
+  const delays = matchBeepOnsets(beepTimes, onsetTimes);
+  if (delays.length < 2) return null;
+  return median(delays);
+}
+
+export function listenWindow({
+  lastBeepScheduled,
+  beatS = beatSeconds(),
+  roundTripS = null,
+  outputLatencyS = DEFAULT_OUTPUT_LATENCY_S,
+  inputLatencyS = DEFAULT_INPUT_LATENCY_S
+}) {
+  const targetOffset = targetOffsetSeconds(beatS);
+  const output = finiteLatency(outputLatencyS, DEFAULT_OUTPUT_LATENCY_S);
+  const input = finiteLatency(inputLatencyS, DEFAULT_INPUT_LATENCY_S);
+  const measured = Number.isFinite(roundTripS) && roundTripS > 0 ? roundTripS : null;
+  const pathDelay = measured != null ? measured : output + input;
+  const targetMic = lastBeepScheduled + pathDelay + targetOffset;
+  const listenFrom = lastBeepScheduled + Math.max(LISTEN_AFTER_LAST_BEEP_S, (measured || output) + BEEP_DURATION_S + 0.08);
+  const listenUntil = targetMic + WINDOW_AFTER_TARGET_S;
+  return { targetMic, listenFrom, listenUntil, pathDelay, usedMeasuredRoundTrip: measured != null };
+}
+
+export function rmsFromSamples(samples) {
+  if (!samples || !samples.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const v = samples[i];
+    sum += v * v;
+  }
+  return Math.sqrt(sum / samples.length);
+}
+
+export function peakAndIndex(samples) {
+  let peak = 0;
+  let index = 0;
+  if (!samples || !samples.length) return { peak, index };
+  for (let i = 0; i < samples.length; i++) {
+    const a = Math.abs(samples[i]);
+    if (a > peak) {
+      peak = a;
+      index = i;
+    }
+  }
+  return { peak, index };
+}
+
+export function createOnsetState() {
+  return {
+    noiseRms: 0.012,
+    prevRms: 0,
+    lastOnsetTime: -Infinity
+  };
+}
+
+export function considerOnset(state, frame) {
+  const time = Number(frame.time) || 0;
+  const rms = Math.max(0, Number(frame.rms) || 0);
+  const peak = Math.max(0, Number(frame.peak) || 0);
+  const peakIndex = Math.max(0, Number(frame.peakIndex) || 0);
+  const sampleRate = Math.max(1, Number(frame.sampleRate) || 48000);
+  const onsetTime = time + peakIndex / sampleRate;
+  const threshold = Math.max(MIN_ONSET_RMS, state.noiseRms * ONSET_RATIO);
+  const rose = rms >= state.prevRms * ONSET_RISE || state.prevRms < MIN_ONSET_RMS * 0.45;
+  const loud = rms >= threshold && peak >= MIN_ONSET_PEAK;
+  const ready = onsetTime - state.lastOnsetTime >= REFRACTORY_S;
+  let onset = null;
+  if (loud && rose && ready) {
+    onset = { time: onsetTime, rms, peak };
+    state.lastOnsetTime = onsetTime;
+  } else if (rms < threshold) {
+    state.noiseRms = state.noiseRms * 0.92 + rms * 0.08;
+  }
+  state.prevRms = rms;
+  return onset;
+}
+
+export function detectOnsetsFromFrames(frames) {
+  const state = createOnsetState();
+  const onsets = [];
+  for (const frame of frames) {
+    const onset = considerOnset(state, frame);
+    if (onset) onsets.push(onset);
+  }
+  return onsets;
+}
+
+export function framesFromSamples(samples, sampleRate, startTime = 0, hop = 128) {
+  const frames = [];
+  for (let offset = 0; offset < samples.length; offset += hop) {
+    const slice = samples.subarray(offset, Math.min(samples.length, offset + hop));
+    const { peak, index } = peakAndIndex(slice);
+    frames.push({
+      time: startTime + offset / sampleRate,
+      rms: rmsFromSamples(slice),
+      peak,
+      peakIndex: index,
+      sampleRate
+    });
+  }
+  return frames;
+}
+
+export function synthesizeSilence(sampleRate, seconds) {
+  return new Float32Array(Math.max(0, Math.round(sampleRate * seconds)));
+}
+
+export function synthesizeClap(sampleRate, seconds = 0.04, peak = 0.7) {
+  const length = Math.max(1, Math.round(sampleRate * seconds));
+  const samples = new Float32Array(length);
+  let state = 0.17;
+  for (let i = 0; i < length; i++) {
+    const env = Math.exp(-i / (sampleRate * 0.008));
+    state = state * 0.35 + ((((i * 47) % 17) / 8) - 1) * 0.65;
+    samples[i] = state * env * peak;
+  }
+  samples[0] = peak;
+  return samples;
+}
+
+export function concatSamples(parts) {
+  let length = 0;
+  for (const part of parts) length += part.length;
+  const out = new Float32Array(length);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+export function placeClap(totalSeconds, clapAtSeconds, sampleRate, peak = 0.72) {
+  const total = Math.max(1, Math.round(totalSeconds * sampleRate));
+  const samples = new Float32Array(total);
+  const clap = synthesizeClap(sampleRate, 0.045, peak);
+  const start = Math.max(0, Math.round(clapAtSeconds * sampleRate));
+  if (start >= total) return samples;
+  const end = Math.min(total, start + clap.length);
+  samples.set(clap.subarray(0, end - start), start);
+  return samples;
+}

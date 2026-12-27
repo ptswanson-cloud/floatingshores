@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
+<title>Clap Timing</title>
+<style>
+:root{
+  --paper:#F5F3EE;--card:#FFFFFF;--line:#DDD8CE;--line-strong:#C8C2B6;
+  --ink:#1D1B18;--ink-2:#5C574F;--accent:#2F6B6B;--on-accent:#FFFFFF;
+  --warn:#8C3A32;--good:#2C7A4F
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#161616;--card:#202020;--line:#343230;--line-strong:#4A4742;
+    --ink:#ECE9E3;--ink-2:#A8A39A;--accent:#7FC4C4;--on-accent:#102222;
+    --warn:#F0A8A0;--good:#8FCB9B
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+html{color-scheme:light}
+@media (prefers-color-scheme:dark){html{color-scheme:dark}}
+body{
+  background:var(--paper);color:var(--ink);
+  font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{
+  min-height:100dvh;max-width:520px;margin:0 auto;
+  padding:max(8px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:10px;
+}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.home{color:var(--accent);text-decoration:none;font-size:.9rem;padding:10px 0;min-height:44px;display:inline-flex;align-items:center}
+.home:hover,.home:focus-visible{text-decoration:underline}
+h1{font:600 1.25rem/1.1 Georgia,"Times New Roman",serif;margin:0}
+.note{margin:0;color:var(--ink-2);font-size:.9rem}
+.stage{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:18px 14px 16px;display:grid;gap:8px;justify-items:center;flex:1;
+  text-align:center;
+}
+.kicker{margin:0;color:var(--accent);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.78rem}
+.reading{
+  font-variant-numeric:tabular-nums;font-weight:750;
+  font-size:clamp(2.6rem,14vw,4.2rem);line-height:.95;letter-spacing:-.04em;
+  margin:4px 0 0;
+}
+.status{margin:0;min-height:2.6em;font-weight:700}
+.detail{margin:0;color:var(--ink-2);min-height:1.4em}
+.history{width:100%;display:grid;gap:6px;margin-top:6px}
+.history p{margin:0;color:var(--ink-2);font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.history ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.history li{
+  display:flex;justify-content:space-between;gap:10px;
+  background:var(--paper);border:1px solid var(--line);border-radius:10px;
+  padding:8px 10px;font-variant-numeric:tabular-nums;font-weight:650;
+}
+.actions{display:grid;gap:8px}
+.btn{
+  min-height:56px;border:0;border-radius:14px;font-weight:750;font-size:1.1rem;
+  padding:10px 12px;background:var(--accent);color:var(--on-accent);
+}
+.btn:disabled{opacity:.45}
+.error{
+  display:none;margin:0;padding:10px 12px;border-radius:12px;
+  background:color-mix(in srgb, var(--warn) 16%, var(--card));
+  color:var(--ink);font-weight:650;
+}
+.error.show{display:block}
+.stage.hit .reading,.stage.hit .status{color:var(--good)}
+.stage.early .reading,.stage.late .reading,.stage.too-early .reading,.stage.miss .reading,
+.stage.early .status,.stage.late .status,.stage.too-early .status,.stage.miss .status{color:var(--warn)}
+@media (max-width:420px){
+  h1{font-size:1.15rem}
+  .note{font-size:.84rem}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <a class="home" href="/">← Floating Shores</a>
+    <h1>Clap Timing</h1>
+  </div>
+  <p class="note">Four beeps play. Count 1, 2, 3 silently at the same speed, then clap on 4. The score is how many milliseconds early or late the clap was. Audio stays on this device.</p>
+
+  <div class="stage" id="stage">
+    <p class="kicker" id="kicker">Ready</p>
+    <p class="reading" id="reading" aria-live="polite">—</p>
+    <p class="status" id="status">Press Start, then clap when the silent fourth beat arrives.</p>
+    <p class="detail" id="detail">Negative is early. Positive is late.</p>
+    <div class="history" id="historyWrap" hidden>
+      <p>Recent rounds</p>
+      <ol id="history"></ol>
+    </div>
+  </div>
+
+  <p class="error" id="error" role="alert"></p>
+
+  <div class="actions">
+    <button class="btn" id="start" type="button">Start</button>
+  </div>
+</div>
+<script type="module">
+import {
+  BEAT_MS,
+  BEEP_DURATION_S,
+  BEEP_HZ,
+  START_DELAY_S,
+  beatSeconds,
+  beepSchedule,
+  BEEP_MATCH_MAX_S,
+  BEEP_MATCH_MIN_S,
+  classifyResult,
+  considerOnset,
+  createOnsetState,
+  formatScore,
+  inputLatencySeconds,
+  lastBeepTime,
+  listenWindow,
+  outputLatencySeconds,
+  peakAndIndex,
+  rmsFromSamples,
+  roundTripFromBeeps,
+  scoreMilliseconds
+} from "./clap-timing.mjs";
+
+const els = {
+  stage: document.getElementById("stage"),
+  kicker: document.getElementById("kicker"),
+  reading: document.getElementById("reading"),
+  status: document.getElementById("status"),
+  detail: document.getElementById("detail"),
+  error: document.getElementById("error"),
+  start: document.getElementById("start"),
+  historyWrap: document.getElementById("historyWrap"),
+  history: document.getElementById("history")
+};
+
+const beatS = beatSeconds(BEAT_MS);
+let audio = null;
+let stream = null;
+let workletNode = null;
+let analyser = null;
+let analyserSamples = null;
+let onsetState = createOnsetState();
+let runningRound = false;
+let micReady = false;
+let beepTimes = [];
+let beepOnsets = [];
+let clapOnset = null;
+let windowInfo = null;
+let listenUntil = 0;
+let roundTimer = 0;
+let pollFrame = 0;
+let history = [];
+
+function showError(message) {
+  els.error.textContent = message;
+  els.error.classList.toggle("show", Boolean(message));
+}
+
+function setStageKind(kind) {
+  els.stage.className = "stage" + (kind ? " " + kind : "");
+}
+
+function paintIdle() {
+  setStageKind("");
+  els.kicker.textContent = "Ready";
+  els.reading.textContent = "—";
+  els.status.textContent = "Press Start, then clap when the silent fourth beat arrives.";
+  els.detail.textContent = "Negative is early. Positive is late.";
+}
+
+function paintPlaying() {
+  setStageKind("");
+  els.kicker.textContent = "Playing";
+  els.reading.textContent = "Listen";
+  els.status.textContent = "Hear the four beeps, count silently, then clap on 4.";
+  els.detail.textContent = "Stay quiet until your clap.";
+}
+
+function paintResult(result, scoreMs) {
+  setStageKind(result.kind);
+  els.kicker.textContent = result.label;
+  els.reading.textContent = result.kind === "miss" ? "—" : formatScore(scoreMs);
+  els.status.textContent = result.label;
+  els.detail.textContent = result.detail;
+}
+
+function paintHistory() {
+  els.history.innerHTML = "";
+  history.forEach((entry) => {
+    const item = document.createElement("li");
+    const label = document.createElement("span");
+    const score = document.createElement("span");
+    label.textContent = entry.label;
+    score.textContent = entry.kind === "miss" ? "—" : formatScore(entry.scoreMs);
+    item.append(label, score);
+    els.history.append(item);
+  });
+  els.historyWrap.hidden = history.length === 0;
+}
+
+function permissionMessage(error) {
+  const name = error && error.name;
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return "Microphone permission was denied. Allow the microphone for this site, then press Start again.";
+  }
+  if (name === "NotFoundError") return "No microphone was found on this device.";
+  if (name === "NotReadableError") return "The microphone is busy or unavailable.";
+  if (location.protocol !== "https:" && location.hostname !== "localhost") {
+    return "The microphone needs a secure (https) page.";
+  }
+  return (error && error.message) || "Could not start the microphone.";
+}
+
+async function openMic() {
+  const media = navigator.mediaDevices;
+  if (!media || !media.getUserMedia) {
+    throw new Error("This browser cannot use the microphone.");
+  }
+  const attempts = [
+    { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false },
+    { audio: true, video: false }
+  ];
+  let lastError = null;
+  for (const constraints of attempts) {
+    try {
+      return await media.getUserMedia(constraints);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error("Microphone permission was denied.");
+}
+
+function playBeep(ctx, when) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.value = BEEP_HZ;
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.exponentialRampToValueAtTime(0.28, when + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + BEEP_DURATION_S);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(when);
+  osc.stop(when + BEEP_DURATION_S + 0.02);
+}
+
+function handleFrame(frame) {
+  const onset = considerOnset(onsetState, frame);
+  if (!onset || !runningRound || !audio) return;
+  const now = onset.time;
+  if (windowInfo && now >= windowInfo.listenFrom && now <= windowInfo.listenUntil) {
+    if (clapOnset == null) clapOnset = now;
+    return;
+  }
+  if (beepTimes.some((beep) => now - beep >= BEEP_MATCH_MIN_S && now - beep <= BEEP_MATCH_MAX_S)) {
+    beepOnsets.push(now);
+  }
+}
+
+async function ensureAudio() {
+  if (micReady && audio) {
+    if (audio.ctx.state !== "running") await audio.ctx.resume();
+    return;
+  }
+  stream = await openMic();
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new Ctx();
+  if (ctx.state !== "running") await ctx.resume();
+  const source = ctx.createMediaStreamSource(stream);
+  const mute = ctx.createGain();
+  mute.gain.value = 0;
+
+  if (ctx.audioWorklet) {
+    try {
+      await ctx.audioWorklet.addModule("./clap-timing-worklet.js");
+      workletNode = new AudioWorkletNode(ctx, "clap-timing");
+      workletNode.port.onmessage = (event) => handleFrame(event.data);
+      source.connect(workletNode);
+      workletNode.connect(mute);
+    } catch {
+      workletNode = null;
+    }
+  }
+
+  if (!workletNode) {
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0;
+    analyserSamples = new Float32Array(analyser.fftSize);
+    source.connect(analyser);
+    analyser.connect(mute);
+  }
+  mute.connect(ctx.destination);
+  audio = { ctx, source, mute, track: stream.getAudioTracks()[0] };
+  micReady = true;
+}
+
+function pollAnalyser() {
+  if (!analyser || !audio || !analyserSamples) return;
+  analyser.getFloatTimeDomainData(analyserSamples);
+  const { peak, index } = peakAndIndex(analyserSamples);
+  handleFrame({
+    time: audio.ctx.currentTime - analyserSamples.length / audio.ctx.sampleRate,
+    rms: rmsFromSamples(analyserSamples),
+    peak,
+    peakIndex: index,
+    sampleRate: audio.ctx.sampleRate
+  });
+  if (runningRound) pollFrame = requestAnimationFrame(pollAnalyser);
+}
+
+function finishRound() {
+  if (!runningRound) return;
+  runningRound = false;
+  if (roundTimer) {
+    clearTimeout(roundTimer);
+    roundTimer = 0;
+  }
+  if (pollFrame) {
+    cancelAnimationFrame(pollFrame);
+    pollFrame = 0;
+  }
+  const heardClap = clapOnset != null && windowInfo != null;
+  const scoreMs = heardClap ? scoreMilliseconds(clapOnset, windowInfo.targetMic) : 0;
+  const result = classifyResult({ heardClap, scoreMs });
+  paintResult(result, scoreMs);
+  history.unshift({ kind: result.kind, label: result.label, scoreMs });
+  history = history.slice(0, 6);
+  paintHistory();
+  els.start.disabled = false;
+  els.start.textContent = "Play again";
+}
+
+function armWindow() {
+  if (!audio) return;
+  const roundTripS = roundTripFromBeeps(beepTimes, beepOnsets);
+  windowInfo = listenWindow({
+    lastBeepScheduled: beepTimes[beepTimes.length - 1],
+    beatS,
+    roundTripS,
+    outputLatencyS: outputLatencySeconds(audio.ctx),
+    inputLatencyS: inputLatencySeconds(audio.track)
+  });
+  listenUntil = windowInfo.listenUntil;
+  const waitMs = Math.max(0, (listenUntil - audio.ctx.currentTime) * 1000) + 40;
+  roundTimer = setTimeout(finishRound, waitMs);
+}
+
+async function startRound() {
+  showError("");
+  els.start.disabled = true;
+  try {
+    await ensureAudio();
+  } catch (error) {
+    els.start.disabled = false;
+    showError(permissionMessage(error));
+    return;
+  }
+
+  onsetState = createOnsetState();
+  beepOnsets = [];
+  clapOnset = null;
+  windowInfo = null;
+  runningRound = true;
+  paintPlaying();
+
+  const startAt = audio.ctx.currentTime + START_DELAY_S;
+  beepTimes = beepSchedule(startAt, beatS);
+  beepTimes.forEach((when) => playBeep(audio.ctx, when));
+
+  const lastBeep = lastBeepTime(startAt, beatS);
+  const armAtMs = Math.max(0, (lastBeep + 0.5 - audio.ctx.currentTime) * 1000);
+  setTimeout(armWindow, armAtMs);
+
+  if (analyser) pollAnalyser();
+}
+
+els.start.addEventListener("click", () => {
+  if (!runningRound) startRound();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && runningRound) finishRound();
+});
+
+paintIdle();
+paintHistory();
+</script>
+</body>
+</html>
