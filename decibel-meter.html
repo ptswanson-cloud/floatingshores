@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
+<title>Decibel Meter</title>
+<style>
+:root{
+  --paper:#F5F3EE;--card:#FFFFFF;--line:#DDD8CE;--line-strong:#C8C2B6;
+  --ink:#1D1B18;--ink-2:#5C574F;--accent:#2F6B6B;--on-accent:#FFFFFF;
+  --warn:#8C3A32;--on-warn:#FFFFFF;--meter:#C9D9D6;--meter-hot:#8C3A32
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#161616;--card:#202020;--line:#343230;--line-strong:#4A4742;
+    --ink:#ECE9E3;--ink-2:#A8A39A;--accent:#7FC4C4;--on-accent:#102222;
+    --warn:#F0A8A0;--on-warn:#2A1210;--meter:#2A3C3C;--meter-hot:#F0A8A0
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+html{color-scheme:light}
+@media (prefers-color-scheme:dark){html{color-scheme:dark}}
+body{
+  background:var(--paper);color:var(--ink);
+  font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{
+  min-height:100dvh;max-width:520px;margin:0 auto;
+  padding:max(8px,env(safe-area-inset-top)) 14px max(10px,env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:10px;
+}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.home{color:var(--accent);text-decoration:none;font-size:.9rem;padding:10px 0;min-height:44px;display:inline-flex;align-items:center}
+.home:hover,.home:focus-visible{text-decoration:underline}
+h1{font:600 1.25rem/1.1 Georgia,"Times New Roman",serif;margin:0}
+.note{margin:0;color:var(--ink-2);font-size:.82rem}
+.stage{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:14px 12px 12px;display:grid;gap:8px;justify-items:center;flex:1;
+}
+.stage.hot{border-color:var(--warn);box-shadow:inset 0 0 0 2px var(--warn)}
+.stage.alarm{background:color-mix(in srgb, var(--warn) 12%, var(--card))}
+.reading{
+  font-variant-numeric:tabular-nums;font-weight:750;
+  font-size:clamp(4.4rem,22vw,6.4rem);line-height:.9;letter-spacing:-.04em;
+  margin:4px 0 0;
+}
+.unit{margin:0;color:var(--ink-2);font-size:.95rem;font-weight:650}
+.status{margin:0;min-height:1.3em;font-weight:700;text-align:center}
+.status.alarm{color:var(--warn)}
+.meter{
+  width:100%;height:18px;border-radius:999px;background:var(--meter);
+  position:relative;overflow:hidden;border:1px solid var(--line);
+}
+.meter .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--accent)}
+.stage.hot .meter .fill,.stage.alarm .meter .fill{background:var(--meter-hot)}
+.meter .mark{
+  position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--ink);
+  transform:translateX(-50%);
+}
+.controls{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:88px 1fr 52px;gap:8px;align-items:center}
+.row label,.lbl{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.val{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--accent);touch-action:none}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{
+  min-height:52px;border:0;border-radius:14px;font-weight:750;font-size:1.05rem;
+  padding:10px 12px;
+}
+.start{background:var(--accent);color:var(--on-accent)}
+.start[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.silence{background:var(--warn);color:var(--on-warn)}
+.silence:disabled{opacity:.38}
+.ghost{
+  min-height:44px;border:1px solid var(--line);border-radius:12px;
+  background:var(--card);font-weight:650;
+}
+.cal{
+  display:none;gap:8px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;
+}
+.cal.open{display:grid}
+.cal .setrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.cal input{
+  width:100%;min-height:44px;padding:8px 10px;border-radius:10px;
+  border:1px solid var(--line);background:var(--paper);
+}
+.error{
+  display:none;margin:0;padding:10px 12px;border-radius:12px;
+  background:color-mix(in srgb, var(--warn) 16%, var(--card));
+  color:var(--ink);font-weight:650;
+}
+.error.show{display:block}
+@media (max-width:420px){
+  h1{font-size:1.15rem}
+  .app{gap:8px}
+  .note{font-size:.78rem}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <a class="home" href="/">← Floating Shores</a>
+    <h1>Decibel Meter</h1>
+  </div>
+  <p class="note">Approximate live level from this phone’s microphone. Audio stays on the device.</p>
+
+  <div class="stage" id="stage">
+    <p class="reading" id="reading" aria-live="polite">—</p>
+    <p class="unit">approx dB</p>
+    <div class="meter" id="meter" aria-hidden="true">
+      <div class="fill" id="fill"></div>
+      <div class="mark" id="mark"></div>
+    </div>
+    <p class="status" id="status">Press Start to allow the microphone.</p>
+  </div>
+
+  <p class="error" id="error" role="alert"></p>
+
+  <div class="controls">
+    <div class="row">
+      <label for="threshold">Alarm at</label>
+      <input id="threshold" type="range" min="50" max="110" step="1" value="80">
+      <span class="val" id="thresholdVal">80</span>
+    </div>
+    <div class="actions">
+      <button class="btn start" id="start" type="button" aria-pressed="false">Start</button>
+      <button class="btn silence" id="silence" type="button" disabled>Silence</button>
+    </div>
+    <button class="ghost" id="calToggle" type="button" aria-expanded="false">Calibrate</button>
+    <div class="cal" id="cal">
+      <label class="lbl" for="calDb">A real meter reads</label>
+      <div class="setrow">
+        <input id="calDb" type="number" min="30" max="120" step="1" value="70" inputmode="numeric">
+        <button class="ghost" id="calSet" type="button">Set</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module">
+import {
+  DEFAULT_OFFSET_DB,
+  DEFAULT_THRESHOLD_DB,
+  DISPLAY_MAX_DB,
+  DISPLAY_MIN_DB,
+  FRAME_MS,
+  STORAGE_OFFSET,
+  STORAGE_THRESHOLD,
+  clampOffset,
+  clampThreshold,
+  createMeterState,
+  offsetFromReference,
+  processSamples,
+  silenceAlarm,
+  snapshot
+} from "./decibel-meter.mjs";
+
+const els = {
+  stage: document.getElementById("stage"),
+  reading: document.getElementById("reading"),
+  fill: document.getElementById("fill"),
+  mark: document.getElementById("mark"),
+  status: document.getElementById("status"),
+  error: document.getElementById("error"),
+  threshold: document.getElementById("threshold"),
+  thresholdVal: document.getElementById("thresholdVal"),
+  start: document.getElementById("start"),
+  silence: document.getElementById("silence"),
+  calToggle: document.getElementById("calToggle"),
+  cal: document.getElementById("cal"),
+  calDb: document.getElementById("calDb"),
+  calSet: document.getElementById("calSet")
+};
+
+let threshold = loadNumber(STORAGE_THRESHOLD, DEFAULT_THRESHOLD_DB, clampThreshold);
+let offset = loadNumber(STORAGE_OFFSET, DEFAULT_OFFSET_DB, clampOffset);
+let meter = createMeterState();
+let running = false;
+let audio = null;
+let stream = null;
+let samples = null;
+let timer = 0;
+let lastTick = 0;
+let lastRms = 0;
+let wakeLock = null;
+let buzz = null;
+
+function loadNumber(key, fallback, clampFn) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw == null || raw === "") return fallback;
+    return clampFn(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function saveNumber(key, value) {
+  try { localStorage.setItem(key, String(value)); } catch {}
+}
+
+function showError(message) {
+  els.error.textContent = message;
+  els.error.classList.toggle("show", Boolean(message));
+}
+
+function paintThreshold() {
+  els.threshold.value = String(threshold);
+  els.thresholdVal.textContent = String(threshold);
+  const span = DISPLAY_MAX_DB - DISPLAY_MIN_DB;
+  els.mark.style.left = (((threshold - DISPLAY_MIN_DB) / span) * 100) + "%";
+}
+
+function paintMeter(view) {
+  const db = view.displayDb;
+  if (db == null || !running) {
+    els.reading.textContent = "—";
+    els.fill.style.width = "0%";
+  } else {
+    els.reading.textContent = String(Math.round(db));
+    const span = DISPLAY_MAX_DB - DISPLAY_MIN_DB;
+    const pct = Math.max(0, Math.min(100, ((db - DISPLAY_MIN_DB) / span) * 100));
+    els.fill.style.width = pct + "%";
+  }
+  els.stage.classList.toggle("hot", Boolean(view.overThreshold) && !view.alarming);
+  els.stage.classList.toggle("alarm", Boolean(view.alarming) && !view.silenced);
+  els.silence.disabled = !view.buzzing;
+  if (!running) {
+    els.status.textContent = "Press Start to allow the microphone.";
+    els.status.classList.remove("alarm");
+  } else if (view.buzzing) {
+    els.status.textContent = "Too loud — buzzing";
+    els.status.classList.add("alarm");
+  } else if (view.listening) {
+    els.status.textContent = "Checking if the room is still loud";
+    els.status.classList.add("alarm");
+  } else if (view.silenced) {
+    els.status.textContent = "Silenced until the level drops";
+    els.status.classList.remove("alarm");
+  } else if (view.overThreshold) {
+    els.status.textContent = "Over the alarm level";
+    els.status.classList.add("alarm");
+  } else {
+    els.status.textContent = "Listening";
+    els.status.classList.remove("alarm");
+  }
+}
+
+function ensureBuzz(ctx) {
+  if (buzz) return buzz;
+  const oscA = ctx.createOscillator();
+  const oscB = ctx.createOscillator();
+  oscA.type = "square";
+  oscB.type = "square";
+  oscA.frequency.value = 880;
+  oscB.frequency.value = 932;
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  const mix = ctx.createGain();
+  mix.gain.value = 0.22;
+  oscA.connect(mix);
+  oscB.connect(mix);
+  mix.connect(gain);
+  gain.connect(ctx.destination);
+  oscA.start();
+  oscB.start();
+  buzz = { gain, oscA, oscB };
+  return buzz;
+}
+
+function setBuzzing(on) {
+  if (!audio) return;
+  const graph = ensureBuzz(audio.ctx);
+  const now = audio.ctx.currentTime;
+  graph.gain.gain.cancelScheduledValues(now);
+  graph.gain.gain.setTargetAtTime(on ? 0.9 : 0, now, 0.01);
+}
+
+async function requestWakeLock() {
+  try {
+    if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen");
+  } catch {}
+}
+
+function releaseWakeLock() {
+  if (wakeLock) {
+    wakeLock.release().catch(() => {});
+    wakeLock = null;
+  }
+}
+
+function stopTracks() {
+  if (stream) {
+    stream.getTracks().forEach((track) => track.stop());
+    stream = null;
+  }
+}
+
+async function openMic() {
+  const media = navigator.mediaDevices;
+  if (!media || !media.getUserMedia) {
+    throw new Error("This browser cannot use the microphone.");
+  }
+  const attempts = [
+    { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false },
+    { audio: true, video: false }
+  ];
+  let lastError = null;
+  for (const constraints of attempts) {
+    try {
+      return await media.getUserMedia(constraints);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error("Microphone permission was denied.");
+}
+
+function permissionMessage(error) {
+  const name = error && error.name;
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return "Microphone permission was denied. Allow the microphone for this site, then press Start again.";
+  }
+  if (name === "NotFoundError") return "No microphone was found on this device.";
+  if (name === "NotReadableError") return "The microphone is busy or unavailable.";
+  if (location.protocol !== "https:" && location.hostname !== "localhost") {
+    return "The microphone needs a secure (https) page.";
+  }
+  return (error && error.message) || "Could not start the microphone.";
+}
+
+async function start() {
+  showError("");
+  try {
+    stream = await openMic();
+  } catch (error) {
+    showError(permissionMessage(error));
+    return;
+  }
+
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const ctx = audio && audio.ctx ? audio.ctx : new Ctx();
+  if (ctx.state !== "running") await ctx.resume();
+  const source = ctx.createMediaStreamSource(stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = 0;
+  source.connect(analyser);
+  samples = new Float32Array(analyser.fftSize);
+  audio = { ctx, source, analyser };
+  ensureBuzz(ctx);
+  meter = createMeterState();
+  running = true;
+  lastTick = performance.now();
+  els.start.textContent = "Stop";
+  els.start.setAttribute("aria-pressed", "true");
+  await requestWakeLock();
+  tick();
+}
+
+function stop() {
+  running = false;
+  if (timer) cancelAnimationFrame(timer);
+  timer = 0;
+  setBuzzing(false);
+  if (audio && audio.source) {
+    try { audio.source.disconnect(); } catch {}
+  }
+  stopTracks();
+  releaseWakeLock();
+  meter = createMeterState();
+  els.start.textContent = "Start";
+  els.start.setAttribute("aria-pressed", "false");
+  paintMeter(snapshot(meter, threshold));
+}
+
+function tick(now) {
+  if (!running || !audio) return;
+  const t = now || performance.now();
+  if (t - lastTick >= FRAME_MS - 4) {
+    const dt = Math.min(120, t - lastTick);
+    lastTick = t;
+    audio.analyser.getFloatTimeDomainData(samples);
+    const view = processSamples(meter, samples, dt, threshold, offset);
+    lastRms = view.rms;
+    setBuzzing(view.buzzing);
+    paintMeter(view);
+  }
+  timer = requestAnimationFrame(tick);
+}
+
+paintThreshold();
+paintMeter(snapshot(meter, threshold));
+
+els.threshold.addEventListener("input", () => {
+  threshold = clampThreshold(els.threshold.value);
+  saveNumber(STORAGE_THRESHOLD, threshold);
+  paintThreshold();
+});
+
+els.start.addEventListener("click", async () => {
+  if (running) stop();
+  else await start();
+});
+
+els.silence.addEventListener("click", () => {
+  silenceAlarm(meter);
+  setBuzzing(false);
+  paintMeter(snapshot(meter, threshold));
+});
+
+els.calToggle.addEventListener("click", () => {
+  const open = !els.cal.classList.contains("open");
+  els.cal.classList.toggle("open", open);
+  els.calToggle.setAttribute("aria-expanded", open ? "true" : "false");
+});
+
+els.calSet.addEventListener("click", () => {
+  if (!running) {
+    showError("Start the meter, then calibrate against another reading.");
+    return;
+  }
+  const reference = Number(els.calDb.value);
+  if (!Number.isFinite(reference)) return;
+  offset = offsetFromReference(lastRms, reference);
+  saveNumber(STORAGE_OFFSET, offset);
+  showError("");
+  els.cal.classList.remove("open");
+  els.calToggle.setAttribute("aria-expanded", "false");
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && running) stop();
+});
+</script>
+</body>
+</html>
