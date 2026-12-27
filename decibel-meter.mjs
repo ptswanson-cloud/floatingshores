@@ -10,17 +10,17 @@ export const DISPLAY_MAX_DB = 120;
 export const FRAME_MS = 50;
 export const MEDIAN_FRAMES = 7;
 export const ATTACK_MS = 500;
-export const RELEASE_HOLD_MS = 400;
-export const HYSTERESIS_DB = 3;
 export const DISPLAY_SMOOTH = 1;
 
-export const BUZZ_PULSE_MS = 780;
-export const LISTEN_GAP_MS = 280;
-export const LISTEN_SETTLE_MS = 60;
-export const QUIET_LISTEN_WINDOWS = 1;
+export const ALARM_MS = 350;
+export const COOLDOWN_MS = 1500;
+export const CHART_HOLD_MS = 200;
 
 export const STORAGE_THRESHOLD = "floatingshores-decibel-meter-threshold";
 export const STORAGE_OFFSET = "floatingshores-decibel-meter-offset";
+
+export const CHART_SECONDS = 10;
+export const CHART_TAU_MS = 180;
 
 export function clamp(value, min, max) {
   const n = Number(value);
@@ -73,6 +73,41 @@ export function median(values) {
   return (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+export function createChartState() {
+  return {
+    samples: [],
+    smoothDb: null,
+    elapsedMs: 0
+  };
+}
+
+export function chartAlpha(dtMs, tauMs) {
+  const dt = Math.max(0, Number(dtMs) || 0);
+  const tau = Math.max(1, tauMs == null ? CHART_TAU_MS : tauMs);
+  return 1 - Math.exp(-dt / tau);
+}
+
+export function pushChartSample(chart, instantDb, dtMs) {
+  const dt = Math.max(0, Number(dtMs) || 0);
+  const db = clamp(instantDb, DISPLAY_MIN_DB, DISPLAY_MAX_DB);
+  if (chart.smoothDb == null) chart.smoothDb = db;
+  else chart.smoothDb += (db - chart.smoothDb) * chartAlpha(dt);
+  chart.elapsedMs += dt;
+  chart.samples.push({ t: chart.elapsedMs, db: chart.smoothDb });
+  const cutoff = chart.elapsedMs - CHART_SECONDS * 1000;
+  while (chart.samples.length && chart.samples[0].t < cutoff) chart.samples.shift();
+  return chart.smoothDb;
+}
+
+export function chartWindow(chart) {
+  if (!chart.samples.length) {
+    return { startMs: 0, endMs: 0, points: [] };
+  }
+  const endMs = chart.samples[chart.samples.length - 1].t;
+  const startMs = endMs - CHART_SECONDS * 1000;
+  return { startMs, endMs, points: chart.samples.slice() };
+}
+
 export function createMeterState() {
   return {
     displayDb: null,
@@ -82,26 +117,23 @@ export function createMeterState() {
     underMs: 0,
     alarming: false,
     silenced: false,
-    buzzPhaseMs: 0,
-    listenSamples: [],
-    listenElapsedMs: 0,
-    quietListenWindows: 0,
-    lastListenMedian: null
+    alarmElapsedMs: 0,
+    lastRoomDb: null
   };
-}
-
-export function cycleMs() {
-  return BUZZ_PULSE_MS + LISTEN_GAP_MS;
 }
 
 export function alarmPhase(state) {
   if (!state.alarming) {
-    return { listening: false, buzzing: false, phaseMs: 0 };
+    return { buzzing: false, cooldown: false, ignoreMic: false, holdChart: false };
   }
-  const phaseMs = state.buzzPhaseMs % cycleMs();
-  const listening = phaseMs >= BUZZ_PULSE_MS;
-  const buzzing = !state.silenced && !listening;
-  return { listening, buzzing, phaseMs };
+  const buzzing = !state.silenced && state.alarmElapsedMs < ALARM_MS;
+  const cooldown = state.alarmElapsedMs >= ALARM_MS;
+  return {
+    buzzing,
+    cooldown,
+    ignoreMic: true,
+    holdChart: buzzing || state.alarmElapsedMs < ALARM_MS + CHART_HOLD_MS
+  };
 }
 
 function pushWindow(state, db) {
@@ -120,21 +152,16 @@ function releaseAlarm(state) {
   state.silenced = false;
   state.overMs = 0;
   state.underMs = 0;
-  state.buzzPhaseMs = 0;
-  state.listenSamples = [];
-  state.listenElapsedMs = 0;
-  state.quietListenWindows = 0;
+  state.alarmElapsedMs = 0;
+  state.window = [];
+  state.filteredDb = null;
 }
 
 function startAlarm(state) {
   state.alarming = true;
   state.silenced = false;
   state.underMs = 0;
-  state.buzzPhaseMs = 0;
-  state.listenSamples = [];
-  state.listenElapsedMs = 0;
-  state.quietListenWindows = 0;
-  state.lastListenMedian = null;
+  state.alarmElapsedMs = 0;
 }
 
 export function silenceAlarm(state) {
@@ -149,46 +176,15 @@ export function stepMeter(state, instantDb, dtMs, thresholdDb) {
   const db = clamp(instantDb, DISPLAY_MIN_DB, DISPLAY_MAX_DB);
   updateDisplay(state, db);
 
-  const phase = alarmPhase(state);
-  const releaseDb = threshold - HYSTERESIS_DB;
-
   if (state.alarming) {
-    state.buzzPhaseMs += dt;
-    const nextPhase = alarmPhase(state);
-
-    if (nextPhase.listening) {
-      state.listenElapsedMs += dt;
-      if (state.listenElapsedMs >= LISTEN_SETTLE_MS) {
-        state.listenSamples.push(db);
-      }
-    } else if (phase.listening && !nextPhase.listening) {
-      const listenMedian = state.listenSamples.length
-        ? median(state.listenSamples)
-        : state.filteredDb;
-      state.lastListenMedian = listenMedian;
-      state.listenSamples = [];
-      state.listenElapsedMs = 0;
-      if (listenMedian < releaseDb) {
-        state.quietListenWindows += 1;
-        if (state.quietListenWindows >= QUIET_LISTEN_WINDOWS) {
-          releaseAlarm(state);
-        }
-      } else {
-        state.quietListenWindows = 0;
-      }
+    state.alarmElapsedMs += dt;
+    if (state.alarmElapsedMs >= ALARM_MS + COOLDOWN_MS) {
+      releaseAlarm(state);
     }
-
-    if (state.silenced && state.filteredDb != null && state.filteredDb < releaseDb) {
-      state.underMs += dt;
-      if (state.underMs >= RELEASE_HOLD_MS) releaseAlarm(state);
-    } else if (state.silenced) {
-      state.underMs = 0;
-    }
-
-    pushWindow(state, db);
     return snapshot(state, threshold);
   }
 
+  state.lastRoomDb = db;
   pushWindow(state, db);
   const filtered = state.filteredDb;
 
@@ -212,9 +208,11 @@ export function snapshot(state, thresholdDb) {
     alarming: state.alarming,
     silenced: state.silenced,
     buzzing: phase.buzzing,
-    listening: phase.listening,
-    overThreshold: state.filteredDb != null && state.filteredDb >= threshold,
-    lastListenMedian: state.lastListenMedian
+    cooldown: phase.cooldown,
+    ignoreMic: phase.ignoreMic,
+    holdChart: phase.holdChart,
+    lastRoomDb: state.lastRoomDb,
+    overThreshold: state.filteredDb != null && state.filteredDb >= threshold
   };
 }
 
