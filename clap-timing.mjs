@@ -1,13 +1,22 @@
-export const BEAT_MS = 600;
+export const DEFAULT_BPM = 100;
+export const BPM_MIN = 60;
+export const BPM_MAX = 160;
+export const BEAT_MS = 60000 / DEFAULT_BPM;
 export const BEEP_COUNT = 4;
-export const TARGET_BEATS_AFTER_LAST_BEEP = 4;
+export const COUNT_FOUR = 4;
+export const COUNT_EIGHT = 8;
+export const TARGET_BEATS_AFTER_LAST_BEEP = COUNT_FOUR;
 export const BEEP_HZ = 988;
 export const BEEP_DURATION_S = 0.072;
 export const START_DELAY_S = 0.28;
 export const LISTEN_AFTER_LAST_BEEP_S = 0.24;
-export const WINDOW_AFTER_TARGET_S = 0.78;
-export const TOO_EARLY_MS = -600;
+export const WINDOW_AFTER_TARGET_BEATS = 1.3;
+export const WINDOW_AFTER_TARGET_S = WINDOW_AFTER_TARGET_BEATS * (BEAT_MS / 1000);
+export const TOO_EARLY_BEATS = 1;
+export const TOO_EARLY_MS = -TOO_EARLY_BEATS * BEAT_MS;
 export const ON_TIME_MS = 45;
+export const STORAGE_COUNT = "floatingshores-clap-timing-count";
+export const STORAGE_BPM = "floatingshores-clap-timing-bpm";
 export const DEFAULT_OUTPUT_LATENCY_S = 0.025;
 export const DEFAULT_INPUT_LATENCY_S = 0.03;
 export const MIN_ONSET_RMS = 0.028;
@@ -18,8 +27,30 @@ export const REFRACTORY_S = 0.18;
 export const BEEP_MATCH_MIN_S = 0.008;
 export const BEEP_MATCH_MAX_S = 0.28;
 
+export function clamp(value, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, n));
+}
+
+export function clampBpm(value) {
+  return Math.round(clamp(value, BPM_MIN, BPM_MAX));
+}
+
+export function clampCount(value) {
+  return Number(value) === COUNT_EIGHT ? COUNT_EIGHT : COUNT_FOUR;
+}
+
+export function beatMsFromBpm(bpm = DEFAULT_BPM) {
+  return 60000 / clampBpm(bpm);
+}
+
 export function beatSeconds(beatMs = BEAT_MS) {
   return beatMs / 1000;
+}
+
+export function beatSecondsFromBpm(bpm = DEFAULT_BPM) {
+  return beatMsFromBpm(bpm) / 1000;
 }
 
 export function beepSchedule(startAt, beatS = beatSeconds(), count = BEEP_COUNT) {
@@ -32,8 +63,8 @@ export function lastBeepTime(startAt, beatS = beatSeconds(), count = BEEP_COUNT)
   return startAt + (count - 1) * beatS;
 }
 
-export function targetOffsetSeconds(beatS = beatSeconds()) {
-  return TARGET_BEATS_AFTER_LAST_BEEP * beatS;
+export function targetOffsetSeconds(beatS = beatSeconds(), targetBeats = TARGET_BEATS_AFTER_LAST_BEEP) {
+  return clampCount(targetBeats) * beatS;
 }
 
 export function scoreMilliseconds(clapTime, targetTime) {
@@ -46,13 +77,15 @@ export function formatScore(scoreMs) {
   return n + " ms";
 }
 
-export function classifyResult({ heardClap, scoreMs }) {
+export function classifyResult({ heardClap, scoreMs, beatMs = BEAT_MS, targetBeats = TARGET_BEATS_AFTER_LAST_BEEP }) {
   if (!heardClap) {
     return { kind: "miss", label: "No clap", detail: "No clap was heard in time." };
   }
   const score = Math.round(Number(scoreMs) || 0);
-  if (score <= TOO_EARLY_MS) {
-    return { kind: "too-early", label: "Too early", detail: "That clap came before the silent fourth beat." };
+  const tooEarlyMs = -TOO_EARLY_BEATS * (Number(beatMs) || BEAT_MS);
+  if (score <= tooEarlyMs) {
+    const beatName = clampCount(targetBeats) === COUNT_EIGHT ? "eighth" : "fourth";
+    return { kind: "too-early", label: "Too early", detail: "That clap came before the silent " + beatName + " beat." };
   }
   if (Math.abs(score) <= ON_TIME_MS) {
     return { kind: "hit", label: "Right on the money", detail: "The clap landed on the beat." };
@@ -127,18 +160,19 @@ export function roundTripFromBeeps(beepTimes, onsetTimes) {
 export function listenWindow({
   lastBeepScheduled,
   beatS = beatSeconds(),
+  targetBeats = TARGET_BEATS_AFTER_LAST_BEEP,
   roundTripS = null,
   outputLatencyS = DEFAULT_OUTPUT_LATENCY_S,
   inputLatencyS = DEFAULT_INPUT_LATENCY_S
 }) {
-  const targetOffset = targetOffsetSeconds(beatS);
+  const targetOffset = targetOffsetSeconds(beatS, targetBeats);
   const output = finiteLatency(outputLatencyS, DEFAULT_OUTPUT_LATENCY_S);
   const input = finiteLatency(inputLatencyS, DEFAULT_INPUT_LATENCY_S);
   const measured = Number.isFinite(roundTripS) && roundTripS > 0 ? roundTripS : null;
   const pathDelay = measured != null ? measured : output + input;
   const targetMic = lastBeepScheduled + pathDelay + targetOffset;
   const listenFrom = lastBeepScheduled + Math.max(LISTEN_AFTER_LAST_BEEP_S, (measured || output) + BEEP_DURATION_S + 0.08);
-  const listenUntil = targetMic + WINDOW_AFTER_TARGET_S;
+  const listenUntil = targetMic + WINDOW_AFTER_TARGET_BEATS * beatS;
   return { targetMic, listenFrom, listenUntil, pathDelay, usedMeasuredRoundTrip: measured != null };
 }
 

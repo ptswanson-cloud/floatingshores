@@ -28,7 +28,8 @@ body{
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   -webkit-text-size-adjust:100%;
 }
-button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .app{
   min-height:100dvh;max-width:520px;margin:0 auto;
@@ -62,6 +63,17 @@ h1{font:600 1.25rem/1.1 Georgia,"Times New Roman",serif;margin:0}
   padding:8px 10px;font-variant-numeric:tabular-nums;font-weight:650;
 }
 .actions{display:grid;gap:8px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chip{
+  min-height:48px;border-radius:12px;border:1px solid var(--line);
+  background:var(--card);font-weight:700;
+}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip:disabled,.row input:disabled{opacity:.45}
+.row{display:grid;grid-template-columns:52px 1fr 64px;gap:8px;align-items:center}
+.row label{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.val{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--accent);touch-action:none}
 .btn{
   min-height:56px;border:0;border-radius:14px;font-weight:750;font-size:1.1rem;
   padding:10px 12px;background:var(--accent);color:var(--on-accent);
@@ -88,7 +100,7 @@ h1{font:600 1.25rem/1.1 Georgia,"Times New Roman",serif;margin:0}
     <a class="home" href="/">← Floating Shores</a>
     <h1>Clap Timing</h1>
   </div>
-  <p class="note">Four beeps play. Count 1, 2, 3 silently at the same speed, then clap on 4. The score is how many milliseconds early or late the clap was. Audio stays on this device.</p>
+  <p class="note" id="note">Four beeps play. Count 1, 2, 3 silently at the same speed, then clap on 4. The score is how many milliseconds early or late the clap was. Audio stays on this device.</p>
 
   <div class="stage" id="stage">
     <p class="kicker" id="kicker">Ready</p>
@@ -104,19 +116,35 @@ h1{font:600 1.25rem/1.1 Georgia,"Times New Roman",serif;margin:0}
   <p class="error" id="error" role="alert"></p>
 
   <div class="actions">
+    <div class="modes" role="group" aria-label="Count length">
+      <button class="chip" id="countFour" type="button" aria-pressed="true">Four count</button>
+      <button class="chip" id="countEight" type="button" aria-pressed="false">Eight count</button>
+    </div>
+    <div class="row">
+      <label for="bpm">BPM</label>
+      <input id="bpm" type="range" min="60" max="160" step="1" value="100">
+      <span class="val" id="bpmVal">100 BPM</span>
+    </div>
     <button class="btn" id="start" type="button">Start</button>
   </div>
 </div>
 <script type="module">
 import {
-  BEAT_MS,
   BEEP_DURATION_S,
   BEEP_HZ,
+  COUNT_EIGHT,
+  COUNT_FOUR,
+  DEFAULT_BPM,
   START_DELAY_S,
-  beatSeconds,
+  STORAGE_BPM,
+  STORAGE_COUNT,
+  beatMsFromBpm,
+  beatSecondsFromBpm,
   beepSchedule,
   BEEP_MATCH_MAX_S,
   BEEP_MATCH_MIN_S,
+  clampBpm,
+  clampCount,
   classifyResult,
   considerOnset,
   createOnsetState,
@@ -140,10 +168,32 @@ const els = {
   error: document.getElementById("error"),
   start: document.getElementById("start"),
   historyWrap: document.getElementById("historyWrap"),
-  history: document.getElementById("history")
+  history: document.getElementById("history"),
+  note: document.getElementById("note"),
+  countFour: document.getElementById("countFour"),
+  countEight: document.getElementById("countEight"),
+  bpm: document.getElementById("bpm"),
+  bpmVal: document.getElementById("bpmVal")
 };
 
-const beatS = beatSeconds(BEAT_MS);
+function loadNumber(key, fallback, clampFn) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw == null || raw === "") return fallback;
+    return clampFn(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function saveNumber(key, value) {
+  try { localStorage.setItem(key, String(value)); } catch {}
+}
+
+let targetBeats = loadNumber(STORAGE_COUNT, COUNT_FOUR, clampCount);
+let bpm = loadNumber(STORAGE_BPM, DEFAULT_BPM, clampBpm);
+let beatS = beatSecondsFromBpm(bpm);
+let beatMs = beatMsFromBpm(bpm);
 let audio = null;
 let stream = null;
 let workletNode = null;
@@ -170,11 +220,33 @@ function setStageKind(kind) {
   els.stage.className = "stage" + (kind ? " " + kind : "");
 }
 
+function countWord() {
+  return targetBeats === COUNT_EIGHT ? "eighth" : "fourth";
+}
+
+function paintControls() {
+  els.countFour.setAttribute("aria-pressed", targetBeats === COUNT_FOUR ? "true" : "false");
+  els.countEight.setAttribute("aria-pressed", targetBeats === COUNT_EIGHT ? "true" : "false");
+  els.bpm.value = String(bpm);
+  els.bpmVal.textContent = bpm + " BPM";
+  if (targetBeats === COUNT_EIGHT) {
+    els.note.textContent = "Four beeps play. Count 1 through 7 silently at the same speed, then clap on 8. The score is how many milliseconds early or late the clap was. Audio stays on this device.";
+  } else {
+    els.note.textContent = "Four beeps play. Count 1, 2, 3 silently at the same speed, then clap on 4. The score is how many milliseconds early or late the clap was. Audio stays on this device.";
+  }
+}
+
+function setControlsEnabled(enabled) {
+  els.countFour.disabled = !enabled;
+  els.countEight.disabled = !enabled;
+  els.bpm.disabled = !enabled;
+}
+
 function paintIdle() {
   setStageKind("");
   els.kicker.textContent = "Ready";
   els.reading.textContent = "—";
-  els.status.textContent = "Press Start, then clap when the silent fourth beat arrives.";
+  els.status.textContent = "Press Start, then clap when the silent " + countWord() + " beat arrives.";
   els.detail.textContent = "Negative is early. Positive is late.";
 }
 
@@ -182,7 +254,7 @@ function paintPlaying() {
   setStageKind("");
   els.kicker.textContent = "Playing";
   els.reading.textContent = "Listen";
-  els.status.textContent = "Hear the four beeps, count silently, then clap on 4.";
+  els.status.textContent = "Hear the four beeps, count silently, then clap on " + targetBeats + ".";
   els.detail.textContent = "Stay quiet until your clap.";
 }
 
@@ -333,13 +405,14 @@ function finishRound() {
   }
   const heardClap = clapOnset != null && windowInfo != null;
   const scoreMs = heardClap ? scoreMilliseconds(clapOnset, windowInfo.targetMic) : 0;
-  const result = classifyResult({ heardClap, scoreMs });
+  const result = classifyResult({ heardClap, scoreMs, beatMs, targetBeats });
   paintResult(result, scoreMs);
   history.unshift({ kind: result.kind, label: result.label, scoreMs });
   history = history.slice(0, 6);
   paintHistory();
   els.start.disabled = false;
   els.start.textContent = "Play again";
+  setControlsEnabled(true);
 }
 
 function armWindow() {
@@ -348,6 +421,7 @@ function armWindow() {
   windowInfo = listenWindow({
     lastBeepScheduled: beepTimes[beepTimes.length - 1],
     beatS,
+    targetBeats,
     roundTripS,
     outputLatencyS: outputLatencySeconds(audio.ctx),
     inputLatencyS: inputLatencySeconds(audio.track)
@@ -360,10 +434,14 @@ function armWindow() {
 async function startRound() {
   showError("");
   els.start.disabled = true;
+  setControlsEnabled(false);
+  beatS = beatSecondsFromBpm(bpm);
+  beatMs = beatMsFromBpm(bpm);
   try {
     await ensureAudio();
   } catch (error) {
     els.start.disabled = false;
+    setControlsEnabled(true);
     showError(permissionMessage(error));
     return;
   }
@@ -390,10 +468,34 @@ els.start.addEventListener("click", () => {
   if (!runningRound) startRound();
 });
 
+els.countFour.addEventListener("click", () => {
+  if (runningRound) return;
+  targetBeats = COUNT_FOUR;
+  saveNumber(STORAGE_COUNT, targetBeats);
+  paintControls();
+  paintIdle();
+});
+
+els.countEight.addEventListener("click", () => {
+  if (runningRound) return;
+  targetBeats = COUNT_EIGHT;
+  saveNumber(STORAGE_COUNT, targetBeats);
+  paintControls();
+  paintIdle();
+});
+
+els.bpm.addEventListener("input", () => {
+  if (runningRound) return;
+  bpm = clampBpm(els.bpm.value);
+  saveNumber(STORAGE_BPM, bpm);
+  paintControls();
+});
+
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && runningRound) finishRound();
 });
 
+paintControls();
 paintIdle();
 paintHistory();
 </script>

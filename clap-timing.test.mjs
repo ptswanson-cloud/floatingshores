@@ -2,10 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BEAT_MS,
+  COUNT_EIGHT,
+  COUNT_FOUR,
+  DEFAULT_BPM,
   ON_TIME_MS,
   TOO_EARLY_MS,
+  beatMsFromBpm,
   beatSeconds,
+  beatSecondsFromBpm,
   beepSchedule,
+  clampBpm,
   classifyResult,
   detectOnsetsFromFrames,
   formatScore,
@@ -31,6 +37,29 @@ test("four beeps are evenly spaced and the target is four beats after the last b
   assert.ok(Math.abs((times[3] - times[2]) - beatS) < 1e-12);
   assert.equal(lastBeepTime(startAt, beatS), times[3]);
   assert.equal(targetOffsetSeconds(beatS), 4 * beatS);
+  assert.equal(targetOffsetSeconds(beatS, COUNT_EIGHT), 8 * beatS);
+});
+
+test("default tempo is 100 BPM and the slider stays in range", () => {
+  assert.equal(DEFAULT_BPM, 100);
+  assert.equal(beatMsFromBpm(DEFAULT_BPM), 600);
+  assert.equal(beatSecondsFromBpm(120), 0.5);
+  assert.equal(clampBpm(40), 60);
+  assert.equal(clampBpm(200), 160);
+});
+
+test("eight-count target is eight beats after the last beep", () => {
+  const window = listenWindow({
+    lastBeepScheduled: 2.8,
+    beatS: 0.6,
+    targetBeats: COUNT_EIGHT,
+    roundTripS: 0.07,
+    outputLatencyS: 0.02,
+    inputLatencyS: 0.03
+  });
+  assert.ok(Math.abs(window.targetMic - (2.8 + 0.07 + 4.8)) < 1e-9);
+  assert.equal(classifyResult({ heardClap: true, scoreMs: -700, beatMs: 600, targetBeats: COUNT_EIGHT }).detail.includes("eighth"), true);
+  assert.equal(classifyResult({ heardClap: true, scoreMs: -700, beatMs: 600, targetBeats: COUNT_FOUR }).detail.includes("fourth"), true);
 });
 
 test("score is negative when early and positive when late", () => {
