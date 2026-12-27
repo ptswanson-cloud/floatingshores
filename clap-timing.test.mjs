@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BEAT_MS,
+  BEEP_GAIN,
+  BEEP_GAIN_PREVIOUS,
   COUNT_EIGHT,
   COUNT_FOUR,
   DEFAULT_BPM,
@@ -9,6 +11,7 @@ import {
   TOO_EARLY_MS,
   beatMsFromBpm,
   beatSeconds,
+  beepLoudnessIncreaseDb,
   beatSecondsFromBpm,
   beepSchedule,
   clampBpm,
@@ -20,7 +23,10 @@ import {
   listenWindow,
   matchBeepOnsets,
   placeClap,
+  synthesizeBeep,
+  synthesizeClap,
   synthesizeSilence,
+  concatSamples,
   roundTripFromBeeps,
   scoreMilliseconds,
   targetOffsetSeconds
@@ -120,6 +126,37 @@ test("a clap spike is detected and quiet audio is not", () => {
   const onsets = detectOnsetsFromFrames(framesFromSamples(samples, RATE, 5));
   assert.equal(onsets.length, 1);
   assert.ok(Math.abs(onsets[0].time - (5 + clapAt)) < 0.02);
+});
+
+test("louder beeps stay below clipping and the listen window still opens after the beep", () => {
+  assert.ok(BEEP_GAIN > BEEP_GAIN_PREVIOUS);
+  assert.ok(BEEP_GAIN < 0.85);
+  assert.ok(beepLoudnessIncreaseDb() > 6);
+  const beep = synthesizeBeep(RATE);
+  let peak = 0;
+  for (const sample of beep) peak = Math.max(peak, Math.abs(sample));
+  assert.ok(peak <= BEEP_GAIN + 1e-6);
+  assert.ok(peak > BEEP_GAIN_PREVIOUS);
+
+  const window = listenWindow({
+    lastBeepScheduled: 2.8,
+    beatS: 0.6,
+    roundTripS: 0.09,
+    outputLatencyS: 0.03,
+    inputLatencyS: 0.03
+  });
+  const beepHeardEnd = 2.8 + 0.09 + 0.072;
+  assert.ok(window.listenFrom > beepHeardEnd);
+
+  const timeline = concatSamples([
+    synthesizeBeep(RATE),
+    synthesizeSilence(RATE, 0.28),
+    synthesizeClap(RATE, 0.045, 0.8)
+  ]);
+  const onsets = detectOnsetsFromFrames(framesFromSamples(timeline, RATE, 0));
+  assert.equal(onsets.length, 2);
+  assert.ok(onsets[0].time < 0.08);
+  assert.ok(onsets[1].time > 0.3);
 });
 
 test("the app's own beep onsets are ignored as clap candidates once listening starts later", () => {
