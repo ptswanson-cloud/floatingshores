@@ -88,6 +88,23 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--accent);tou
 .stage.hit .reading,.stage.hit .status{color:var(--good)}
 .stage.early .reading,.stage.late .reading,.stage.too-early .reading,.stage.miss .reading,
 .stage.early .status,.stage.late .status,.stage.too-early .status,.stage.miss .status{color:var(--warn)}
+.stage.heard{
+  background:#F3D48A;
+  border-color:#C4922A;
+  box-shadow:inset 0 0 0 4px #C4922A;
+}
+.stage.heard .kicker,.stage.heard .reading,.stage.heard .status,.stage.heard .detail{color:#1D1B18}
+.stage.heard .reading{font-size:clamp(2.8rem,16vw,4.6rem)}
+@media (prefers-color-scheme:dark){
+  .stage.heard{background:#F3D48A;border-color:#F3D48A}
+}
+@media (prefers-reduced-motion:no-preference){
+  .stage.heard{animation:clapflash .28s ease-out}
+}
+@keyframes clapflash{
+  0%{filter:brightness(1.55);transform:scale(1.03)}
+  100%{filter:none;transform:none}
+}
 @media (max-width:420px){
   h1{font-size:1.15rem}
   .note{font-size:.84rem}
@@ -104,7 +121,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--accent);tou
 
   <div class="stage" id="stage">
     <p class="kicker" id="kicker">Ready</p>
-    <p class="reading" id="reading" aria-live="polite">—</p>
+    <p class="reading" id="reading" aria-live="assertive">—</p>
     <p class="status" id="status">Press Start, then clap when the silent fourth beat arrives.</p>
     <p class="detail" id="detail">Negative is early. Positive is late.</p>
     <div class="history" id="historyWrap" hidden>
@@ -261,6 +278,14 @@ function paintPlaying() {
   els.detail.textContent = "Stay quiet until your clap.";
 }
 
+function flashClapHeard() {
+  els.stage.className = "stage heard";
+  els.kicker.textContent = "Heard";
+  els.reading.textContent = "Clap!";
+  els.status.textContent = "Clap sensed";
+  els.detail.textContent = "Scoring the timing…";
+}
+
 function paintResult(result, scoreMs) {
   setStageKind(result.kind);
   els.kicker.textContent = result.label;
@@ -336,6 +361,7 @@ function handleFrame(frame) {
     const clap = considerClap(clapState, frame);
     if (clap && clap.time >= windowInfo.listenFrom && clap.time <= windowInfo.listenUntil) {
       clapOnset = clap.time;
+      flashClapHeard();
       return;
     }
   }
