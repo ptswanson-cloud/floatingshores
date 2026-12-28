@@ -147,6 +147,7 @@ import {
   clampBpm,
   clampCount,
   classifyResult,
+  considerClap,
   considerOnset,
   createOnsetState,
   formatScore,
@@ -201,6 +202,7 @@ let workletNode = null;
 let analyser = null;
 let analyserSamples = null;
 let onsetState = createOnsetState();
+let clapState = createOnsetState();
 let runningRound = false;
 let micReady = false;
 let beepTimes = [];
@@ -329,13 +331,17 @@ function playBeep(ctx, when) {
 }
 
 function handleFrame(frame) {
-  const onset = considerOnset(onsetState, frame);
-  if (!onset || !runningRound || !audio) return;
-  const now = onset.time;
-  if (windowInfo && now >= windowInfo.listenFrom && now <= windowInfo.listenUntil) {
-    if (clapOnset == null) clapOnset = now;
-    return;
+  if (!runningRound || !audio) return;
+  if (windowInfo && clapOnset == null) {
+    const clap = considerClap(clapState, frame);
+    if (clap && clap.time >= windowInfo.listenFrom && clap.time <= windowInfo.listenUntil) {
+      clapOnset = clap.time;
+      return;
+    }
   }
+  const onset = considerOnset(onsetState, frame);
+  if (!onset) return;
+  const now = onset.time;
   if (beepTimes.some((beep) => now - beep >= BEEP_MATCH_MIN_S && now - beep <= BEEP_MATCH_MAX_S)) {
     beepOnsets.push(now);
   }
@@ -448,6 +454,7 @@ async function startRound() {
   }
 
   onsetState = createOnsetState();
+  clapState = createOnsetState();
   beepOnsets = [];
   clapOnset = null;
   windowInfo = null;

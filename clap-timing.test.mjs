@@ -16,6 +16,7 @@ import {
   beepSchedule,
   clampBpm,
   classifyResult,
+  detectClapsFromFrames,
   detectOnsetsFromFrames,
   formatScore,
   framesFromSamples,
@@ -120,12 +121,41 @@ test("latency fallback still places the target four beats after the last beep", 
 test("a clap spike is detected and quiet audio is not", () => {
   const quiet = framesFromSamples(synthesizeSilence(RATE, 0.4), RATE, 0);
   assert.equal(detectOnsetsFromFrames(quiet).length, 0);
+  assert.equal(detectClapsFromFrames(quiet).length, 0);
 
   const clapAt = 0.18;
   const samples = placeClap(0.45, clapAt, RATE, 0.8);
   const onsets = detectOnsetsFromFrames(framesFromSamples(samples, RATE, 5));
+  const claps = detectClapsFromFrames(framesFromSamples(samples, RATE, 5));
   assert.equal(onsets.length, 1);
+  assert.equal(claps.length, 1);
   assert.ok(Math.abs(onsets[0].time - (5 + clapAt)) < 0.02);
+  assert.ok(Math.abs(claps[0].time - (5 + clapAt)) < 0.02);
+});
+
+test("smaller background noises are ignored while a normal clap is still timed", () => {
+  const rustle = new Float32Array(Math.round(RATE * 0.08));
+  for (let i = 0; i < rustle.length; i++) rustle[i] = ((((i * 13) % 11) / 5) - 1) * 0.09;
+  const speech = new Float32Array(Math.round(RATE * 0.18));
+  for (let i = 0; i < speech.length; i++) speech[i] = Math.sin(i * 0.11) * 0.12;
+  const smallTap = synthesizeClap(RATE, 0.03, 0.12);
+  const normalClap = synthesizeClap(RATE, 0.045, 0.42);
+  const timeline = concatSamples([
+    synthesizeSilence(RATE, 0.05),
+    rustle,
+    synthesizeSilence(RATE, 0.06),
+    speech,
+    synthesizeSilence(RATE, 0.06),
+    smallTap,
+    synthesizeSilence(RATE, 0.08),
+    normalClap
+  ]);
+  const frames = framesFromSamples(timeline, RATE, 2);
+  assert.ok(detectOnsetsFromFrames(frames).length >= 1, "small noises can still be heard for beep matching");
+  const claps = detectClapsFromFrames(frames);
+  assert.equal(claps.length, 1);
+  const clapAt = 2 + 0.05 + 0.08 + 0.06 + 0.18 + 0.06 + 0.03 + 0.08;
+  assert.ok(Math.abs(claps[0].time - clapAt) < 0.02);
 });
 
 test("louder beeps stay below clipping and the listen window still opens after the beep", () => {

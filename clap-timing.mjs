@@ -25,6 +25,11 @@ export const MIN_ONSET_RMS = 0.028;
 export const MIN_ONSET_PEAK = 0.07;
 export const ONSET_RATIO = 4.6;
 export const ONSET_RISE = 1.7;
+export const CLAP_MIN_RMS = 0.07;
+export const CLAP_MIN_PEAK = 0.22;
+export const CLAP_CREST_MIN = 2.15;
+export const CLAP_ONSET_RATIO = 6.2;
+export const CLAP_ONSET_RISE = 2.2;
 export const REFRACTORY_S = 0.18;
 export const BEEP_MATCH_MIN_S = 0.008;
 export const BEEP_MATCH_MAX_S = 0.28;
@@ -210,16 +215,23 @@ export function createOnsetState() {
   };
 }
 
-export function considerOnset(state, frame) {
-  const time = Number(frame.time) || 0;
-  const rms = Math.max(0, Number(frame.rms) || 0);
-  const peak = Math.max(0, Number(frame.peak) || 0);
-  const peakIndex = Math.max(0, Number(frame.peakIndex) || 0);
-  const sampleRate = Math.max(1, Number(frame.sampleRate) || 48000);
+function readFrame(frame) {
+  return {
+    time: Number(frame.time) || 0,
+    rms: Math.max(0, Number(frame.rms) || 0),
+    peak: Math.max(0, Number(frame.peak) || 0),
+    peakIndex: Math.max(0, Number(frame.peakIndex) || 0),
+    sampleRate: Math.max(1, Number(frame.sampleRate) || 48000)
+  };
+}
+
+function considerTransient(state, frame, limits) {
+  const { time, rms, peak, peakIndex, sampleRate } = readFrame(frame);
   const onsetTime = time + peakIndex / sampleRate;
-  const threshold = Math.max(MIN_ONSET_RMS, state.noiseRms * ONSET_RATIO);
-  const rose = rms >= state.prevRms * ONSET_RISE || state.prevRms < MIN_ONSET_RMS * 0.45;
-  const loud = rms >= threshold && peak >= MIN_ONSET_PEAK;
+  const threshold = Math.max(limits.minRms, state.noiseRms * limits.ratio);
+  const rose = rms >= state.prevRms * limits.rise || state.prevRms < limits.minRms * 0.45;
+  const crest = peak / Math.max(rms, 1e-6);
+  const loud = rms >= threshold && peak >= limits.minPeak && crest >= limits.minCrest;
   const ready = onsetTime - state.lastOnsetTime >= REFRACTORY_S;
   let onset = null;
   if (loud && rose && ready) {
@@ -232,6 +244,26 @@ export function considerOnset(state, frame) {
   return onset;
 }
 
+export function considerOnset(state, frame) {
+  return considerTransient(state, frame, {
+    minRms: MIN_ONSET_RMS,
+    minPeak: MIN_ONSET_PEAK,
+    minCrest: 1,
+    ratio: ONSET_RATIO,
+    rise: ONSET_RISE
+  });
+}
+
+export function considerClap(state, frame) {
+  return considerTransient(state, frame, {
+    minRms: CLAP_MIN_RMS,
+    minPeak: CLAP_MIN_PEAK,
+    minCrest: CLAP_CREST_MIN,
+    ratio: CLAP_ONSET_RATIO,
+    rise: CLAP_ONSET_RISE
+  });
+}
+
 export function detectOnsetsFromFrames(frames) {
   const state = createOnsetState();
   const onsets = [];
@@ -240,6 +272,16 @@ export function detectOnsetsFromFrames(frames) {
     if (onset) onsets.push(onset);
   }
   return onsets;
+}
+
+export function detectClapsFromFrames(frames) {
+  const state = createOnsetState();
+  const claps = [];
+  for (const frame of frames) {
+    const clap = considerClap(state, frame);
+    if (clap) claps.push(clap);
+  }
+  return claps;
 }
 
 export function framesFromSamples(samples, sampleRate, startTime = 0, hop = 128) {
