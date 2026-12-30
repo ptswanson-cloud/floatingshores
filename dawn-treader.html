@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d6f9a">
+<title>Dawn Treader</title>
+<link rel="icon" href="/logos/dawn-treader.svg">
+<style>
+:root{
+  --paper:#F5F3EE;--card:#FFFFFF;--line:#DDD8CE;--ink:#1D1B18;--ink-2:#5C574F;
+  --accent:#2F6B6B;--on-accent:#FFFFFF;--gold:#C9A227
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#161616;--card:#202020;--line:#343230;--ink:#ECE9E3;--ink-2:#A8A39A;
+    --accent:#7FC4C4;--on-accent:#102222;--gold:#E0B84A
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{
+  background:#1d6f9a;color:var(--ink);
+  font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{
+  position:fixed;top:0;left:0;right:0;z-index:3;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:max(8px,env(safe-area-inset-top)) 12px 8px;
+  background:linear-gradient(to bottom,rgba(16,28,36,.72),transparent);
+  color:#F5F3EE;pointer-events:none
+}
+.top a,.top h1{pointer-events:auto}
+.home{color:#F5F3EE;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.home:hover,.home:focus-visible{text-decoration:underline}
+h1{font:600 1.15rem/1.1 Georgia,"Times New Roman",serif;margin:0}
+.hint{margin:0;color:#F5F3EE;font-size:.78rem;opacity:.9}
+.dock{
+  position:fixed;left:0;right:0;bottom:0;z-index:3;
+  padding:8px 10px max(10px,env(safe-area-inset-bottom));
+  background:linear-gradient(to top,rgba(16,28,36,.82),transparent);
+  display:grid;gap:6px
+}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.chip{
+  flex:0 0 auto;min-height:44px;padding:8px 12px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.92);
+  color:#1D1B18;font-weight:650;font-size:.86rem
+}
+.chip[aria-pressed="true"]{background:#1D1B18;color:#F5F3EE;border-color:#1D1B18}
+.info{
+  position:fixed;left:10px;right:10px;bottom:118px;z-index:4;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:12px 14px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)
+}
+.info[hidden]{display:none}
+.info h2{margin:0 28px 6px 0;font:600 1.05rem/1.2 Georgia,"Times New Roman",serif}
+.info p{margin:0;color:var(--ink-2)}
+.close{
+  position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;
+  border-radius:999px;background:transparent;font-size:1.4rem
+}
+#status{
+  position:fixed;inset:0;z-index:5;display:grid;place-items:center;
+  background:#1d6f9a;color:#F5F3EE;padding:24px;text-align:center
+}
+#status[hidden]{display:none}
+@media (min-width:800px){
+  .info{left:auto;right:16px;bottom:128px;width:340px}
+  h1{font-size:1.35rem}
+}
+@media (max-width:700px){
+  .hint{font-size:.72rem}
+  .chip{font-size:.78rem;padding:8px 10px}
+  .info{bottom:168px}
+}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Interactive 3D model of the Dawn Treader"></canvas>
+<div class="top">
+  <a class="home" href="/">Floating Shores</a>
+  <div>
+    <h1>Dawn Treader</h1>
+    <p class="hint">Drag to turn, pinch or scroll to zoom, two fingers to pan. Tap a gold marker.</p>
+  </div>
+</div>
+<div class="dock">
+  <div class="row" role="group" aria-label="Camera views">
+    <button class="chip" type="button" data-view="outside" aria-pressed="true">Outside</button>
+    <button class="chip" type="button" data-view="lucy" aria-pressed="false">Lucy's cabin</button>
+    <button class="chip" type="button" data-view="rowing" aria-pressed="false">Rowing deck</button>
+    <button class="chip" type="button" data-view="hold" aria-pressed="false">Hold</button>
+    <button class="chip" type="button" data-view="deck" aria-pressed="false">Deck</button>
+  </div>
+  <div class="row" role="group" aria-label="Ship visibility">
+    <button class="chip" type="button" id="cutaway" aria-pressed="false">See inside</button>
+    <button class="chip" type="button" id="hull-clear" aria-pressed="false">Clear hull</button>
+    <button class="chip" type="button" id="hide-main" aria-pressed="false">Hide main deck</button>
+    <button class="chip" type="button" id="hide-poop" aria-pressed="false">Hide poop</button>
+    <button class="chip" type="button" id="hide-fore" aria-pressed="false">Hide forecastle</button>
+  </div>
+</div>
+<aside class="info" id="info" hidden>
+  <button class="close" type="button" id="info-close" aria-label="Close description">×</button>
+  <h2 id="info-name"></h2>
+  <p id="info-text"></p>
+</aside>
+<p id="status">Loading the Dawn Treader…</p>
+<noscript>This page needs JavaScript to show the 3D ship.</noscript>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/dawn-treader/vendor/three.module.js"
+  }
+}
+</script>
+<script type="module" src="/dawn-treader-app.mjs"></script>
+</body>
+</html>
